@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="CyberSec 6M" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>Cyber Security 6ヶ月 Linux実践ロードマップ ダッシュボード</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --placeholder: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --chart-1: #2563eb;
+      --chart-2: #0891b2;
+      --chart-3: #7c3aed;
+      --chart-4: #16a34a;
+      --chart-5: #ea580c;
+      --chart-6: #db2777;
+    }
+
+    html.dark {
+      --background: #0b1120;
+      --content: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --card-border: #334155;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --chart-1: #3b82f6;
+      --chart-2: #06b6d4;
+      --chart-3: #8b5cf6;
+      --chart-4: #22c55e;
+      --chart-5: #f97316;
+      --chart-6: #ec4899;
+    }
+
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      touch-action: manipulation;
+    }
+  </style>
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem("cybersec_roadmap_theme");
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (savedTheme === "dark" || (!savedTheme && prefersDark)) {
+        document.documentElement.classList.add("dark");
+      }
+    })();
+  </script>
+</head>
+<body class="antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 min-w-0">
+
+    <!-- Header & Progress Summary -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
+            <span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--content)] font-medium">Linux-First Practical Security</span>
+            <span>対象: Ubuntu / Kali / Docker / Bash / Python</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Cyber Security 6ヶ月 Linux実践ダッシュボード</h1>
+          <p class="text-sm text-[var(--muted-foreground)]">
+            Linux 系環境とローカル Docker ラボを軸に、ネットワーク・OS権限・Web脆弱性・Blue Team 防御・DevSecOps を日々の反復演習で身につける管理ボードです。
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="themeToggleBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-80 transition cursor-pointer">
+            テーマ切替
+          </button>
+          <button id="resetProgressBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-80 transition cursor-pointer">
+            進捗をリセット
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Summary Grid -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-1">
+          <div class="text-xs text-[var(--muted-foreground)]">全体進捗率</div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span id="kpiProgressPct" class="text-xl font-bold tabular-nums">0%</span>
+            <span id="kpiProgressCount" class="text-xs text-[var(--muted-foreground)] tabular-nums">0 / 24 項目</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--border)] overflow-hidden">
+            <div id="kpiProgressBar" class="h-full bg-[var(--primary)] transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-1">
+          <div class="text-xs text-[var(--muted-foreground)]">完了フェーズ</div>
+          <div id="kpiMonthsDone" class="text-xl font-bold tabular-nums">0 / 6 <span class="text-xs font-normal text-[var(--muted-foreground)]">ヶ月</span></div>
+          <div class="text-xs text-[var(--muted-foreground)]">目標: Writeup＋堅牢化実証</div>
+        </div>
+
+        <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-1">
+          <div class="text-xs text-[var(--muted-foreground)]">未準備オプション予算</div>
+          <div id="kpiBudgetRemaining" class="text-xl font-bold tabular-nums">$0</div>
+          <div id="kpiBudgetOwned" class="text-xs text-[var(--muted-foreground)] tabular-nums">基本環境（Linux/Docker）は $0</div>
+        </div>
+
+        <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-1">
+          <div class="text-xs text-[var(--muted-foreground)]">推奨演習ペース</div>
+          <div class="text-xl font-bold tabular-nums">30–60 <span class="text-xs font-normal text-[var(--muted-foreground)]">分/日</span></div>
+          <div class="text-xs text-[var(--muted-foreground)]">週 10〜14 時間（反復演習）</div>
+        </div>
+      </div>
+
+      <!-- Domain Progress Bars -->
+      <div class="pt-1 border-t border-[var(--card-border)] space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">領域別 取り組み状況</h2>
+          <span class="text-xs text-[var(--muted-foreground)]">チェックリストと連動</span>
+        </div>
+        <div id="skillBars" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+      </div>
+
+      <!-- Spaced Repetition & Habit Tracker Panel -->
+      <div class="pt-3 border-t border-[var(--card-border)] space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">🔁 定期反復 &amp; 今日の演習キュー</h2>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="px-2 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] font-mono tabular-nums">連続: <strong id="habitStreak">0</strong> 日</span>
+              <span class="px-2 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] font-mono tabular-nums">累計演習: <strong id="habitTotalCount">0</strong> 回</span>
+            </div>
+            <div id="habitWeekDots" class="flex items-center gap-1" title="直近7日間の演習回数"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="exportIcsBtn" type="button" class="px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] text-[var(--primary)] font-medium transition cursor-pointer">
+              📅 復習予定をカレンダー登録 (.ics)
+            </button>
+            <button id="exportJsonBtn" type="button" class="px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] hover:opacity-80 transition cursor-pointer">
+              💾 履歴保存
+            </button>
+            <label class="px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] hover:opacity-80 transition cursor-pointer">
+              📂 履歴読込
+              <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div id="reviewQueueContainer" class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 space-y-2"></div>
+      </div>
+    </header>
+
+    <!-- View Mode / Quick Section Filter -->
+    <nav class="flex flex-wrap items-center justify-between gap-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3" aria-label="表示セクション切替">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button data-view="all" class="view-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+          すべてまとめて表示
+        </button>
+        <button data-view="roadmap" class="view-btn px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
+          ロードマップのみ
+        </button>
+        <button data-view="resources" class="view-btn px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
+          演習環境・教材のみ
+        </button>
+        <button data-view="philosophy" class="view-btn px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
+          演習ルール・法務注意
+        </button>
+      </div>
+      <div class="flex items-center gap-2 w-full sm:w-64">
+        <input id="searchInput" type="search" placeholder="キーワード検索 (例: Linux, Docker, XSS)" class="w-full px-3 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+      </div>
+    </nav>
+
+    <!-- Section 1: 6-Month Roadmap & Tasks -->
+    <section id="sec-roadmap" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold">1. 6ヶ月 Linuxセキュリティ・ロードマップ</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">各月の課題と Linux 演習コマンド・教材ガイドをツリー形式で管理します。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div class="flex items-center rounded-lg border border-[var(--border)] bg-[var(--content)] p-0.5">
+            <button data-layout="tree" class="layout-btn px-2.5 py-1 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">🌳 ツリー表示</button>
+            <button data-layout="card" class="layout-btn px-2.5 py-1 text-xs rounded-md text-[var(--foreground)] cursor-pointer">📋 カード表示</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1">
+            <button data-filter="all" class="filter-btn px-2.5 py-1 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">すべて</button>
+            <button data-filter="pending" class="filter-btn px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">未完了あり</button>
+            <button data-filter="completed" class="filter-btn px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">完了済み</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="roadmapTreeLegend" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+        <span class="font-semibold text-[var(--foreground)]">ツリー凡例:</span>
+        <span>● 実線: メインルート（Month 1→6）</span>
+        <span>┄ 左枝: 日々のLinux演習タスク（チェックで完了 / 🔁で反復）</span>
+        <span>┄ 右枝: 日本語教材ガイド（クリックで2ペイン学習画面）</span>
+      </div>
+
+      <div id="roadmapContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- Section 2: Required Lab Environment & Free Resources -->
+    <section id="sec-resources" class="space-y-4">
+      <div>
+        <h2 class="text-lg font-bold">2. 演習環境 &amp; 学習リソースまとめ</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">基本は無料の Linux VM / Docker / 無料演習場で完結します。準備済みの環境にチェックを入れてください。</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+            <h3 class="text-base font-semibold">Linux ラボ環境 &amp; ツール準備リスト</h3>
+            <span id="hardwareSubtotal" class="text-base font-bold tabular-nums text-[var(--primary)]">$0</span>
+          </div>
+          <div id="hardwareList" class="divide-y divide-[var(--card-border)]"></div>
+        </div>
+
+        <div class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+            <h3 class="text-base font-semibold">主要無料演習・公式リソース一覧</h3>
+            <span class="text-xs text-[var(--muted-foreground)]">クリックで日本語ガイド</span>
+          </div>
+          <div id="resourceGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Rules, Ethics & Caveats -->
+    <section id="sec-philosophy" class="space-y-4">
+      <div>
+        <h2 class="text-lg font-bold">3. 演習原則 &amp; 法務・環境上の制約事項</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <h3 class="text-base font-semibold text-[var(--success)]">Linux 優先・日々演習のアプローチ</h3>
+          <ul class="space-y-2 text-xs sm:text-sm">
+            <li class="flex items-start gap-2">
+              <span class="text-[var(--success)] font-bold">•</span>
+              <span><strong>攻撃と防御の両面をセットで学ぶ:</strong> 脆弱性の再現（攻撃視点）だけで終わらせず、必ず「設定修正・ログ検知・コード修正（防御視点）」まで確認します。</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="text-[var(--success)] font-bold">•</span>
+              <span><strong>Docker &amp; VM で壊せる環境を作る:</strong> 自分のメイン OS を汚さず、ワンコマンドで起動・破棄できるローカル演習環境（`127.0.0.1` バインド）を毎日使います。</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="text-[var(--success)] font-bold">•</span>
+              <span><strong>Writeup（調査記録）の蓄積:</strong> 解決した CTF 問題や堅牢化設定の手順を Markdown で記録し、技術ポートフォリオにします。</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <h3 class="text-base font-semibold text-[var(--warning)]">厳守すべき法務ルール &amp; 技術的制約</h3>
+          <ul class="space-y-2 text-xs sm:text-sm">
+            <li class="flex items-start gap-2">
+              <span class="text-[var(--warning)] font-bold">•</span>
+              <span><strong>許可された環境以外への検証厳禁:</strong> ポートスキャンや脆弱性検証は、自身のローカル環境または公式演習サイト（OverTheWire / PortSwigger / picoCTF 等）でのみ行ってください。無許可の外部サーバーへの実行は不正アクセス禁止法等に抵触します。</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="text-[var(--warning)] font-bold">•</span>
+              <span><strong>PC スペックの制約:</strong> Docker や Wazuh 等の SIEM ツールをローカルで同時に動かす場合、メモリ 16GB 以上が推奨されます（不足時は CLI ツール中心の軽量演習に切り替えてください）。</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="text-[var(--warning)] font-bold">•</span>
+              <span><strong>Windows (AD) 領域の扱い:</strong> 本コースは Linux 基盤を最優先としているため、企業内の Active Directory / Windows イベントログ解析を扱う場合は別途補完が必要です。</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Learning Guide Modal (2-Pane Iframe Workspace + Mobile Tab Switcher) -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center p-1 sm:p-4 bg-black/70 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-[98vw] sm:max-w-[96vw] w-full h-[95vh] sm:h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 border-b border-[var(--border)] shrink-0">
+        <div class="space-y-0.5 min-w-0 flex-1">
+          <div id="guideModalTag" class="text-xs font-medium text-[var(--primary)] truncate"></div>
+          <h3 id="guideModalTitle" class="text-sm sm:text-base font-bold leading-snug truncate"></h3>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <a id="guideModalExtLink" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 sm:py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--primary)] hover:border-[var(--primary)] transition">
+            別タブ ↗
+          </a>
+          <button id="guideModalCloseBtn" type="button" class="px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+            閉じる
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile / Tablet Pane Switcher (< lg) -->
+      <div id="modalMobileTabs" class="flex lg:hidden items-center gap-1.5 px-3 py-2 border-b border-[var(--border)] bg-[var(--content)] shrink-0">
+        <button type="button" data-modal-pane="guide" class="modal-pane-btn flex-1 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+          📖 日本語ガイド
+        </button>
+        <button type="button" data-modal-pane="iframe" class="modal-pane-btn flex-1 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">
+          🌐 教材 (Iframe)
+        </button>
+        <button type="button" data-modal-pane="split" class="modal-pane-btn px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">
+          上下分割
+        </button>
+      </div>
+
+      <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        <div id="guideModalBody" class="w-full lg:w-[430px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto border-b lg:border-b-0 lg:border-r border-[var(--border)] p-4 space-y-4 text-xs sm:text-sm leading-relaxed"></div>
+        <div id="guideModalIframePane" class="hidden lg:flex flex-1 min-h-0 flex-col bg-[var(--content)]"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./guides.js"></script>
+  <script>
+    const ROADMAP_DATA = [
+      {
+        month: 1,
+        title: "ネットワーク基礎 & パケット解析",
+        domain: "network",
+        domainLabel: "ネットワーク",
+        goal: "TCP/IP、DNS、HTTP/TLS の仕組みと生のパケットを Linux 上で直接観察・切り分けできるようにする。",
+        project: "ローカル環境での tcpdump 採取（.pcap）と Wireshark による TCP/DNS/HTTP 通信解析レポート作成",
+        tools: ["Linux (Ubuntu/Debian)", "tcpdump", "Wireshark", "ss / dig / curl"],
+        links: [
+          { label: "Wireshark 公式Docs", guideId: "wireshark" },
+          { label: "tcpdump マニュアル", guideId: "tcpdump" },
+          { label: "MDN Web Docs (HTTP)", guideId: "mdn_http" }
+        ],
+        tasks: [
+          { id: "s1-1", text: "`ss -tulpn` と `ip a` でローカルの待ち受けポートと経路を確認する" },
+          { id: "s1-2", text: "`tcpdump -ni any` で DNS/HTTP パケットを `.pcap` 保存し Wireshark で開く" },
+          { id: "s1-3", text: "`curl -vI` で HTTP レスポンスヘッダと TLS ハンドシェイクを観察する" },
+          { id: "s1-4", text: "TCP 3ウェイハンドシェイクと平文/暗号化の違いをノートにまとめる" }
+        ]
+      },
+      {
+        month: 2,
+        title: "Linux OS 基礎・シェル & 権限管理",
+        domain: "linux",
+        domainLabel: "Linux・Shell",
+        goal: "Linux のファイル権限・プロセス・SSH・パイプ処理を自在に操り、日々の演習基盤を固める。",
+        project: "OverTheWire Bandit (Lv.0〜15) の踏破 ＋ auth.log 集計用 Bash スクリプト作成",
+        tools: ["Bash", "SSH", "grep / awk / find", "systemd / journalctl"],
+        links: [
+          { label: "OverTheWire: Bandit", guideId: "bandit" },
+          { label: "GNU Bash マニュアル", guideId: "bash" }
+        ],
+        tasks: [
+          { id: "s2-1", text: "OverTheWire Bandit を毎日進め、Level 15 以上に到達する" },
+          { id: "s2-2", text: "`chmod`, `chown`, SUID/SGID の意味と最小権限の原則を確認する" },
+          { id: "s2-3", text: "`grep`/`awk`/`sort`/`uniq` でログから異常IPを抽出するワンライナーを書く" },
+          { id: "s2-4", text: "`set -euo pipefail` 付きの安全な Bash 監査スクリプトを作成する" }
+        ]
+      },
+      {
+        month: 3,
+        title: "Web セキュリティ基礎 (OWASP Top 10)",
+        domain: "websec",
+        domainLabel: "Webセキュリティ",
+        goal: "代表的な Web 脆弱性（SQLi / XSS / CSRF / 認可不備）の発生原理と根本対策を手を動かして理解する。",
+        project: "ローカル Docker の OWASP Juice Shop と PortSwigger Academy 初級ラボの攻略・修正メモ作成",
+        tools: ["Docker (127.0.0.1)", "Burp Suite Community", "curl", "DevTools"],
+        links: [
+          { label: "OWASP Top 10", guideId: "owasp_top10" },
+          { label: "PortSwigger Academy", guideId: "portswigger" },
+          { label: "OWASP Juice Shop", guideId: "juiceshop" }
+        ],
+        tasks: [
+          { id: "s3-1", text: "ローカルに `bkimminich/juice-shop` を `127.0.0.1:3000` 限定で起動する" },
+          { id: "s3-2", text: "PortSwigger Academy で SQL インジェクションの初級ラボをクリアする" },
+          { id: "s3-3", text: "XSS（Reflected / Stored）の挙動とエスケープ対策を検証する" },
+          { id: "s3-4", text: "認可不備（IDOR）と Cookie 属性（HttpOnly/SameSite）の対策を整理する" }
+        ]
+      },
+      {
+        month: 4,
+        title: "Linux システム検証・コンテナ分離 & CTF",
+        domain: "system",
+        domainLabel: "システム・CTF",
+        goal: "Linux バイナリの権限設定ミスやコンテナ分離の境界を理解し、総合的な調査力を養う。",
+        project: "picoCTF 分野別演習の完走 ＋ Docker ハードニング（非root・権限削除）検証",
+        tools: ["Docker Security", "picoCTF", "file / strings", "sudo -l / find"],
+        links: [
+          { label: "GTFOBins", guideId: "gtfobins" },
+          { label: "picoCTF", guideId: "picoctf" },
+          { label: "Docker Security Docs", guideId: "docker_sec" }
+        ],
+        tasks: [
+          { id: "s4-1", text: "テスト用コンテナ内で `sudo -l` と SUID バイナリの監査コマンドを試す" },
+          { id: "s4-2", text: "GTFOBins を参照し、なぜ不要な `sudo` 許可が危険なのかを検証する" },
+          { id: "s4-3", text: "picoCTF の General Skills / Forensics / Web 問題を合計 10 問以上解く" },
+          { id: "s4-4", text: "`--cap-drop=ALL --read-only --user` 付きコンテナの挙動を確認する" }
+        ]
+      },
+      {
+        month: 5,
+        title: "Linux 防御・ログ監視 & IDS (Blue Team)",
+        domain: "blueteam",
+        domainLabel: "防御・監視",
+        goal: "攻撃を「防ぎ・検知する」側として、FW・SSH堅牢化・ログ監視・IDSルールを実践する。",
+        project: "Ubuntu サーバー堅牢化手順書 ＋ Suricata による `.pcap` オフライン検知テスト",
+        tools: ["UFW / nftables", "sshd_config", "Suricata", "Wazuh"],
+        links: [
+          { label: "Ubuntu Server Security", guideId: "ubuntu_sec" },
+          { label: "Wazuh 公式Docs", guideId: "wazuh" },
+          { label: "Suricata 公式Docs", guideId: "suricata" }
+        ],
+        tasks: [
+          { id: "s5-1", text: "Ubuntu VM 上で UFW（受信デフォルト拒否＋SSH許可）を設定・確認する" },
+          { id: "s5-2", text: "`sshd_config` の鍵認証強制・rootログイン禁止と `journalctl -u ssh` 監視を行う" },
+          { id: "s5-3", text: "Suricata のカスタムルールを書き、Month 1 の `.pcap` をオフライン検査する" },
+          { id: "s5-4", text: "Wazuh / SIEM におけるログ収集→正規化→アラート発火の流れを整理する" }
+        ]
+      },
+      {
+        month: 6,
+        title: "セキュア開発・脆弱性スキャン & 公開",
+        domain: "devsecops",
+        domainLabel: "DevSecOps",
+        goal: "ソフトウェア開発パイプラインに自動検査を組み込み、再現可能なセキュリティポートフォリオを公開する。",
+        project: "Trivy によるコンテナ/コード検査 CI パイプライン ＋ 6ヶ月分の Writeup GitHub 公開",
+        tools: ["Aqua Trivy", "GitHub Actions", "OWASP Cheat Sheet", "Markdown"],
+        links: [
+          { label: "OWASP Cheat Sheet", guideId: "owasp_cheatsheet" },
+          { label: "Aqua Trivy Docs", guideId: "trivy" }
+        ],
+        tasks: [
+          { id: "s6-1", text: "`trivy image` / `trivy fs` で手元の Docker イメージと設定ミスをスキャンする" },
+          { id: "s6-2", text: "OWASP Cheat Sheet に沿って認証・秘密情報管理のチェックリストを作る" },
+          { id: "s6-3", text: "GitHub Actions で Trivy 検査を自動実行するサンプルリポジトリを組む" },
+          { id: "s6-4", text: "これまでの検証・防御手順の Writeup を整理してポートフォリオを公開する" }
+        ]
+      }
+    ];
+
+    const HARDWARE_DATA = [
+      { id: "env-linux", name: "Linux 実行環境 (Ubuntu / Debian / Kali VM または WSL2)", category: "Month 1–6 / 必須基盤", price: 0, note: "Mac の場合は UTM / Lima / OrbStack 等、Windows の場合は WSL2 / VirtualBox を無料利用可" },
+      { id: "env-docker", name: "Docker Engine / Docker Compose", category: "Month 3–6 / ローカルラボ必須", price: 0, note: "OWASP Juice Shop やテスト用 Linux 環境の安全な起動・破棄に使用" },
+      { id: "env-cli", name: "OSS 解析ツール (Wireshark / tcpdump / Trivy / Burp CE)", category: "Month 1–6 / 無料OSS群", price: 0, note: "すべて無料版・オープンソースで日々の演習が可能" },
+      { id: "env-thm", name: "【任意】オンライン演習有料プラン (TryHackMe / HTB 等)", category: "オプション / 月額目安", price: 14, note: "無料演習（Bandit / PortSwigger / picoCTF）だけでも十分進められます" },
+      { id: "env-pi", name: "【任意】実験用ミニPC / Raspberry Pi（物理検証用）", category: "オプション / 自宅ラボ拡張", price: 60, note: "自宅LAN内でファイアウォールや IDS を実機テストしたい場合の任意機材" }
+    ];
+
+    const RESOURCES_DATA = [
+      { guideId: "bandit", name: "OverTheWire: Bandit", tag: "Month 2 / Linux 演習", desc: "SSH接続とLinux基本コマンド・権限探索をゲーム形式で毎日学べる無料演習場。" },
+      { guideId: "portswigger", name: "PortSwigger Web Security Academy", tag: "Month 3 / Web脆弱性", desc: "SQLi / XSS / CSRF 等の実践ラボをブラウザ上で無料体験できる定番教材。" },
+      { guideId: "juiceshop", name: "OWASP Juice Shop", tag: "Month 3 / ローカルDocker", desc: "自分のPC内に安全な脆弱性テスト環境を立ち上げて反復練習できるアプリ。" },
+      { guideId: "gtfobins", name: "GTFOBins", tag: "Month 4 / Linux 権限", desc: "Linux標準コマンドの誤ったsudo/SUID設定によるリスクを学ぶリファレンス。" },
+      { guideId: "picoctf", name: "picoCTF", tag: "Month 4 / 総合CTF", desc: "ネットワーク・フォレンジック・Linux・Webの常設問題が揃う無料CTF。" },
+      { guideId: "ubuntu_sec", name: "Ubuntu Server Security", tag: "Month 5 / 防御・FW", desc: "UFW / SSH鍵認証 / ログ監査などLinuxサーバー堅牢化の公式ガイド。" },
+      { guideId: "suricata", name: "Suricata Docs", tag: "Month 5 / 侵入検知(IDS)", desc: "pcapファイルや通信をルールベースで検知するOSS侵入検知システム。" },
+      { guideId: "trivy", name: "Aqua Trivy Docs", tag: "Month 6 / DevSecOps", desc: "Dockerイメージや設定ファイルの脆弱性・シークレット混入を検査するCLI。" }
+    ];
+
+    const STORAGE_KEY = "cybersec_roadmap_state_v1";
+    const REVIEW_INTERVALS = [1, 3, 7, 14, 30];
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function addDaysStr(dateStr, days) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    }
+
+    function diffDaysStr(fromStr, toStr) {
+      const [y1, m1, d1] = fromStr.split("-").map(Number);
+      const [y2, m2, d2] = toStr.split("-").map(Number);
+      return Math.round((new Date(y2, m2 - 1, d2).getTime() - new Date(y1, m1 - 1, d1).getTime()) / 86400000);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            checkedTasks: parsed.checkedTasks || {},
+            ownedHardware: parsed.ownedHardware || {},
+            guideSteps: parsed.guideSteps || {},
+            practiceLogs: parsed.practiceLogs || {},
+            dailyActivity: parsed.dailyActivity || {}
+          };
+        }
+      } catch (e) {}
+      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {} };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function recordPractice(taskId) {
+      const today = getTodayStr();
+      state.checkedTasks[taskId] = true;
+      const prev = state.practiceLogs[taskId] || { count: 0, level: 0 };
+      const nextLevel = Math.min(prev.level + 1, REVIEW_INTERVALS.length);
+      const intervalDays = REVIEW_INTERVALS[nextLevel - 1];
+      state.practiceLogs[taskId] = {
+        count: prev.count + 1,
+        level: nextLevel,
+        lastDate: today,
+        nextReview: addDaysStr(today, intervalDays)
+      };
+      state.dailyActivity[today] = (state.dailyActivity[today] || 0) + 1;
+      saveState();
+    }
+
+    let state = loadState();
+    let currentView = "all";
+    let currentLayout = "tree";
+    let currentFilter = "all";
+    let searchQuery = "";
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderKPIs() {
+      const allTasks = ROADMAP_DATA.flatMap(m => m.tasks);
+      const doneCount = allTasks.filter(t => state.checkedTasks[t.id]).length;
+      const pct = allTasks.length ? Math.round((doneCount / allTasks.length) * 100) : 0;
+
+      document.getElementById("kpiProgressPct").textContent = `${pct}%`;
+      document.getElementById("kpiProgressCount").textContent = `${doneCount} / ${allTasks.length} 項目`;
+      document.getElementById("kpiProgressBar").style.width = `${pct}%`;
+
+      const monthsDone = ROADMAP_DATA.filter(m => m.tasks.every(t => state.checkedTasks[t.id])).length;
+      document.getElementById("kpiMonthsDone").innerHTML = `${monthsDone} / 6 <span class="text-xs font-normal text-[var(--muted-foreground)]">ヶ月</span>`;
+
+      const unownedItems = HARDWARE_DATA.filter(h => !state.ownedHardware[h.id]);
+      const remaining = unownedItems.reduce((acc, h) => acc + h.price, 0);
+      document.getElementById("kpiBudgetRemaining").textContent = `$${remaining}`;
+      document.getElementById("kpiBudgetOwned").textContent = `未準備: ${unownedItems.length} / ${HARDWARE_DATA.length} 項目`;
+      document.getElementById("hardwareSubtotal").textContent = `$${remaining}`;
+    }
+
+    function renderSkills() {
+      const container = document.getElementById("skillBars");
+      container.innerHTML = "";
+      const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
+      ROADMAP_DATA.forEach((m, idx) => {
+        const done = m.tasks.filter(t => state.checkedTasks[t.id]).length;
+        const pct = Math.round((done / m.tasks.length) * 100);
+        const div = document.createElement("div");
+        div.className = "bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5 space-y-1.5";
+        div.innerHTML = `
+          <div class="flex items-center justify-between gap-1 text-xs">
+            <span class="font-medium truncate">M${m.month}: ${m.domainLabel}</span>
+            <span class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${pct}%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
+            <div class="h-full transition-all duration-300" style="width: ${pct}%; background-color: ${colors[idx % colors.length]}"></div>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function renderReviewPanel() {
+      const today = getTodayStr();
+      const logs = state.practiceLogs || {};
+      const activity = state.dailyActivity || {};
+
+      let streak = 0;
+      let cursor = activity[today] ? today : addDaysStr(today, -1);
+      while (activity[cursor] && activity[cursor] > 0) {
+        streak++;
+        cursor = addDaysStr(cursor, -1);
+      }
+      const totalCount = Object.values(logs).reduce((acc, l) => acc + (l.count || 0), 0);
+
+      document.getElementById("habitStreak").textContent = String(streak);
+      document.getElementById("habitTotalCount").textContent = String(totalCount);
+
+      const dotsEl = document.getElementById("habitWeekDots");
+      dotsEl.innerHTML = "";
+      for (let i = 6; i >= 0; i--) {
+        const dStr = addDaysStr(today, -i);
+        const cnt = activity[dStr] || 0;
+        const dot = document.createElement("span");
+        dot.title = `${dStr}: ${cnt}回`;
+        dot.className = `w-5 h-5 rounded text-xs font-mono flex items-center justify-center border ${cnt > 0 ? "bg-[var(--success)] text-[var(--primary-foreground)] border-[var(--success)] font-bold" : "bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)]"}`;
+        dot.textContent = dStr.slice(-2);
+        dotsEl.appendChild(dot);
+      }
+
+      const dueItems = [];
+      ROADMAP_DATA.forEach(m => {
+        m.tasks.forEach(t => {
+          const log = logs[t.id];
+          if (state.checkedTasks[t.id] && log && log.nextReview <= today) {
+            dueItems.push({ month: m.month, links: m.links, task: t, log });
+          }
+        });
+      });
+      dueItems.sort((a, b) => a.log.nextReview.localeCompare(b.log.nextReview));
+
+      const queueEl = document.getElementById("reviewQueueContainer");
+      if (dueItems.length === 0) {
+        queueEl.innerHTML = `
+          <div class="text-xs text-[var(--muted-foreground)]">
+            ✅ 本日期限の復習タスクはありません（タスクを完了すると 1日後→3日後→7日後→14日後→30日後 の間隔でここに自動表示されます）。
+          </div>
+        `;
+        return;
+      }
+
+      queueEl.innerHTML = `
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold text-[var(--warning)]">復習期限が来ている演習項目（${dueItems.length}件）</span>
+          <span class="text-[var(--muted-foreground)]">間隔目安: 1日 → 3日 → 7日 → 14日 → 30日</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+          ${dueItems.map(item => {
+            const overdue = diffDaysStr(item.log.nextReview, today);
+            const dueLabel = overdue > 0 ? `${overdue}日超過` : "今日";
+            const guideLink = item.links && item.links[0] ? item.links[0].guideId : "";
+            return `
+              <div class="flex items-center justify-between gap-2 bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5">
+                <div class="min-w-0 space-y-0.5">
+                  <div class="flex items-center gap-1.5 text-xs">
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] font-semibold">M${item.month}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--warning)] text-[var(--primary-foreground)] font-medium">${dueLabel}</span>
+                    <span class="font-mono text-[var(--muted-foreground)]">Lv.${item.log.level} · ×${item.log.count}</span>
+                  </div>
+                  <div class="text-xs truncate" title="${escapeHtml(item.task.text)}">${escapeHtml(item.task.text)}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${guideLink ? `<button type="button" data-review-guide="${guideLink}" class="px-2 py-1 text-xs rounded border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer" title="教材を開く">📖</button>` : ""}
+                  <button type="button" data-review-done="${item.task.id}" class="px-2.5 py-1 text-xs rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 cursor-pointer">復習 +1</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      queueEl.querySelectorAll("button[data-review-done]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          recordPractice(btn.getAttribute("data-review-done"));
+          renderAll();
+        });
+      });
+
+      queueEl.querySelectorAll("button[data-review-guide]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          openGuideModal(btn.getAttribute("data-review-guide"));
+        });
+      });
+    }
+
+    function renderRoadmap() {
+      const container = document.getElementById("roadmapContainer");
+      const legend = document.getElementById("roadmapTreeLegend");
+      container.innerHTML = "";
+
+      const filtered = ROADMAP_DATA.filter(m => {
+        const doneCount = m.tasks.filter(t => state.checkedTasks[t.id]).length;
+        const isComplete = doneCount === m.tasks.length;
+        if (currentFilter === "pending" && isComplete) return false;
+        if (currentFilter === "completed" && !isComplete) return false;
+
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const haystack = [
+            m.title, m.goal, m.project, m.domainLabel,
+            ...m.tools, ...m.links.map(l => l.label), ...m.tasks.map(t => t.text)
+          ].join(" ").toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.className = "block";
+        if (legend) legend.classList.add("hidden");
+        container.innerHTML = `<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-8 text-center text-sm text-[var(--muted-foreground)]">条件に一致するフェーズが見つかりませんでした。</div>`;
+        return;
+      }
+
+      if (currentLayout === "tree") {
+        if (legend) legend.classList.remove("hidden");
+        container.className = "relative space-y-0";
+        renderRoadmapTree(container, filtered);
+      } else {
+        if (legend) legend.classList.add("hidden");
+        container.className = "grid grid-cols-1 md:grid-cols-2 gap-4";
+        renderRoadmapCards(container, filtered);
+      }
+
+      container.querySelectorAll("button[data-guide-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          openGuideModal(btn.getAttribute("data-guide-id"));
+        });
+      });
+
+      container.querySelectorAll("input[data-task-id]").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const id = e.target.getAttribute("data-task-id");
+          if (e.target.checked) {
+            recordPractice(id);
+          } else {
+            state.checkedTasks[id] = false;
+            saveState();
+          }
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll("button[data-practice-id]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          recordPractice(btn.getAttribute("data-practice-id"));
+          renderAll();
+        });
+      });
+    }
+
+    function renderRoadmapTree(container, filtered) {
+      if (window.innerWidth < 1024) {
+        renderRoadmapVerticalTree(container, filtered);
+        return;
+      }
+
+      const viewport = document.createElement("div");
+      viewport.className = "w-full overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6";
+
+      const canvas = document.createElement("div");
+      canvas.id = "treeCanvas";
+      canvas.className = "relative min-w-[860px] mx-auto";
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.id = "treeSvg";
+      svg.setAttribute("class", "absolute inset-0 w-full h-full pointer-events-none");
+      svg.style.zIndex = "0";
+      canvas.appendChild(svg);
+
+      const content = document.createElement("div");
+      content.className = "relative z-10 space-y-10";
+
+      const rootWrap = document.createElement("div");
+      rootWrap.className = "flex justify-center";
+      rootWrap.innerHTML = `
+        <div id="tree-node-root" class="px-5 py-2.5 rounded-xl border-2 border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm shadow-md">
+          🛡️ Cyber Security Linux ロードマップ（6ヶ月）
+        </div>
+      `;
+      content.appendChild(rootWrap);
+
+      filtered.forEach((m) => {
+        const doneCount = m.tasks.filter(t => state.checkedTasks[t.id]).length;
+        const total = m.tasks.length;
+        const isComplete = doneCount === total;
+
+        const row = document.createElement("div");
+        row.className = "grid grid-cols-12 items-center gap-10";
+
+        const trunkBorder = isComplete ? "border-[var(--success)]" : "border-[var(--primary)]";
+        const badgeClass = "bg-[var(--primary)] text-[var(--primary-foreground)]";
+        const completeBadge = isComplete
+          ? `<span class="px-1.5 py-0.5 text-xs rounded bg-[var(--success)] text-[var(--primary-foreground)] font-semibold">完了</span>`
+          : "";
+
+        row.innerHTML = `
+          <div class="col-span-4 flex flex-col gap-2.5">
+            ${m.tasks.map(t => {
+              const checked = !!state.checkedTasks[t.id];
+              const log = (state.practiceLogs && state.practiceLogs[t.id]) ? state.practiceLogs[t.id] : null;
+              return `
+                <div data-branch-parent="tree-node-m${m.month}" data-branch-side="left" data-branch-done="${checked}" class="w-full flex items-start justify-between gap-2 px-3 py-2 rounded-lg border-2 ${checked ? "border-[var(--success)] bg-[var(--content)]" : "border-[var(--border)] bg-[var(--background)]"} hover:border-[var(--primary)] transition shadow-xs">
+                  <label class="flex items-start gap-2 cursor-pointer min-w-0 flex-1">
+                    <input type="checkbox" data-task-id="${t.id}" ${checked ? "checked" : ""} class="mt-0.5 accent-[var(--primary)] cursor-pointer shrink-0" />
+                    <span class="text-xs leading-snug ${checked ? "line-through text-[var(--muted-foreground)]" : ""}">${escapeHtml(t.text)}</span>
+                  </label>
+                  ${log ? `<button type="button" data-practice-id="${t.id}" title="再演習を記録 (+1)" class="px-1.5 py-0.5 text-xs font-mono rounded bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] text-[var(--primary)] shrink-0 cursor-pointer">Lv.${log.level}·×${log.count} 🔁</button>` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="col-span-4 flex justify-center">
+            <div id="tree-node-m${m.month}" class="w-full bg-[var(--background)] border-2 ${trunkBorder} rounded-xl p-3.5 shadow-sm space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 text-xs font-bold rounded-md ${badgeClass}">Month ${m.month}</span>
+                  ${completeBadge}
+                </div>
+                <span class="text-xs font-mono font-semibold tabular-nums ${isComplete ? "text-[var(--success)]" : "text-[var(--primary)]"}">${doneCount}/${total}</span>
+              </div>
+              <h3 class="text-sm font-bold leading-snug">${m.title}</h3>
+              <p class="text-xs text-[var(--muted-foreground)] leading-snug">${m.goal}</p>
+              <div class="flex flex-wrap gap-1">
+                ${m.tools.map(tool => `<span class="px-1.5 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--content)]">${tool}</span>`).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-4 flex flex-col gap-2.5">
+            ${m.links.map(link => {
+              const guide = (typeof LEARNING_GUIDES !== "undefined") ? LEARNING_GUIDES[link.guideId] : null;
+              const totalSteps = guide ? guide.steps.length : 0;
+              const doneMap = (state.guideSteps && state.guideSteps[link.guideId]) ? state.guideSteps[link.guideId] : {};
+              const doneSteps = guide ? guide.steps.filter((_, i) => !!doneMap[i]).length : 0;
+              const guideDone = totalSteps > 0 && doneSteps === totalSteps;
+              return `
+                <button type="button" data-guide-id="${link.guideId}" data-branch-parent="tree-node-m${m.month}" data-branch-side="right" data-branch-done="${guideDone}" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border-2 ${guideDone ? "border-[var(--success)]" : "border-[var(--border)]"} bg-[var(--background)] hover:border-[var(--primary)] transition text-left cursor-pointer shadow-xs">
+                  <span class="text-xs font-medium text-[var(--primary)] truncate">📖 ${link.label}</span>
+                  <span class="text-xs font-mono tabular-nums px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)] shrink-0">${doneSteps}/${totalSteps}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+        content.appendChild(row);
+      });
+
+      canvas.appendChild(content);
+      viewport.appendChild(canvas);
+      container.appendChild(viewport);
+
+      const drawConnections = () => {
+        const svgEl = document.getElementById("treeSvg");
+        const canvasEl = document.getElementById("treeCanvas");
+        if (!svgEl || !canvasEl) return;
+
+        const cRect = canvasEl.getBoundingClientRect();
+        svgEl.setAttribute("viewBox", `0 0 ${cRect.width} ${cRect.height}`);
+        svgEl.innerHTML = "";
+
+        const makePath = (d, stroke, width, dashed) => {
+          const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("d", d);
+          p.setAttribute("fill", "none");
+          p.setAttribute("stroke", stroke);
+          p.setAttribute("stroke-width", String(width));
+          p.setAttribute("stroke-linecap", "round");
+          if (dashed) p.setAttribute("stroke-dasharray", "5 4");
+          svgEl.appendChild(p);
+        };
+
+        const trunkIds = ["tree-node-root", ...filtered.map(m => `tree-node-m${m.month}`)];
+        for (let i = 0; i < trunkIds.length - 1; i++) {
+          const fromEl = document.getElementById(trunkIds[i]);
+          const toEl = document.getElementById(trunkIds[i + 1]);
+          if (!fromEl || !toEl) continue;
+          const f = fromEl.getBoundingClientRect();
+          const t = toEl.getBoundingClientRect();
+          makePath(
+            `M ${f.left + f.width / 2 - cRect.left} ${f.bottom - cRect.top} L ${t.left + t.width / 2 - cRect.left} ${t.top - cRect.top}`,
+            "var(--primary)",
+            2.5,
+            false
+          );
+        }
+
+        canvasEl.querySelectorAll("[data-branch-parent]").forEach(branchEl => {
+          const parentId = branchEl.getAttribute("data-branch-parent");
+          const side = branchEl.getAttribute("data-branch-side");
+          const isDone = branchEl.getAttribute("data-branch-done") === "true";
+          const parentEl = document.getElementById(parentId);
+          if (!parentEl) return;
+
+          const p = parentEl.getBoundingClientRect();
+          const b = branchEl.getBoundingClientRect();
+          const stroke = isDone ? "var(--success)" : "var(--muted-foreground)";
+          const dashed = !isDone;
+
+          if (side === "left") {
+            const x1 = p.left - cRect.left;
+            const y1 = p.top + p.height / 2 - cRect.top;
+            const x2 = b.right - cRect.left;
+            const y2 = b.top + b.height / 2 - cRect.top;
+            const cx = (x1 + x2) / 2;
+            makePath(`M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`, stroke, 1.75, dashed);
+          } else {
+            const x1 = p.right - cRect.left;
+            const y1 = p.top + p.height / 2 - cRect.top;
+            const x2 = b.left - cRect.left;
+            const y2 = b.top + b.height / 2 - cRect.top;
+            const cx = (x1 + x2) / 2;
+            makePath(`M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`, stroke, 1.75, dashed);
+          }
+        });
+      };
+
+      requestAnimationFrame(drawConnections);
+      if (window._treeResizeObserver) window._treeResizeObserver.disconnect();
+      if (typeof ResizeObserver !== "undefined") {
+        window._treeResizeObserver = new ResizeObserver(drawConnections);
+        window._treeResizeObserver.observe(canvas);
+      }
+    }
+
+    function renderRoadmapVerticalTree(container, filtered) {
+      const wrap = document.createElement("div");
+      wrap.className = "rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-4";
+
+      const root = document.createElement("div");
+      root.className = "inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-xs sm:text-sm shadow-sm";
+      root.textContent = "🛡️ Cyber Security Linux ロードマップ（6ヶ月）";
+      wrap.appendChild(root);
+
+      const trunk = document.createElement("div");
+      trunk.className = "relative ml-3 pl-5 border-l-2 border-[var(--primary)] space-y-6";
+
+      filtered.forEach((m) => {
+        const doneCount = m.tasks.filter(t => state.checkedTasks[t.id]).length;
+        const total = m.tasks.length;
+        const isComplete = doneCount === total;
+
+        const nodeWrap = document.createElement("div");
+        nodeWrap.className = "relative space-y-3";
+
+        nodeWrap.innerHTML = `
+          <div class="absolute -left-[27px] top-4 w-3 h-3 rounded-full border-2 border-[var(--card)] ${isComplete ? "bg-[var(--success)]" : "bg-[var(--primary)]"}"></div>
+          <div class="bg-[var(--background)] border-2 ${isComplete ? "border-[var(--success)]" : "border-[var(--primary)]"} rounded-xl p-3.5 space-y-2 shadow-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-[var(--primary)] text-[var(--primary-foreground)]">Month ${m.month}</span>
+                ${isComplete ? `<span class="px-1.5 py-0.5 text-xs rounded bg-[var(--success)] text-[var(--primary-foreground)] font-semibold">完了</span>` : ""}
+              </div>
+              <span class="text-xs font-mono font-semibold tabular-nums ${isComplete ? "text-[var(--success)]" : "text-[var(--primary)]"}">${doneCount}/${total}</span>
+            </div>
+            <h3 class="text-sm font-bold leading-snug">${m.title}</h3>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${m.goal}</p>
+          </div>
+
+          <div class="ml-2 pl-4 border-l-2 border-dashed border-[var(--border)] space-y-2">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">日々のLinux演習タスク</div>
+            ${m.tasks.map(t => {
+              const checked = !!state.checkedTasks[t.id];
+              const log = (state.practiceLogs && state.practiceLogs[t.id]) ? state.practiceLogs[t.id] : null;
+              return `
+                <div class="relative flex items-center justify-between gap-2 px-3 py-2.5 min-h-[42px] rounded-lg border ${checked ? "border-[var(--success)] bg-[var(--content)]" : "border-[var(--border)] bg-[var(--background)]"}">
+                  <div class="absolute -left-[18px] top-1/2 w-4 border-t-2 border-dashed border-[var(--border)]"></div>
+                  <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+                    <input type="checkbox" data-task-id="${t.id}" ${checked ? "checked" : ""} class="mt-0.5 w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
+                    <span class="text-xs leading-snug ${checked ? "line-through text-[var(--muted-foreground)]" : ""}">${escapeHtml(t.text)}</span>
+                  </label>
+                  ${log ? `<button type="button" data-practice-id="${t.id}" class="px-2 py-1 text-xs font-mono rounded bg-[var(--card)] border border-[var(--border)] text-[var(--primary)] shrink-0 cursor-pointer">Lv.${log.level}·×${log.count} 🔁</button>` : ""}
+                </div>
+              `;
+            }).join("")}
+
+            <div class="text-xs font-semibold text-[var(--muted-foreground)] pt-1">日本語教材ガイド</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${m.links.map(link => {
+                const guide = (typeof LEARNING_GUIDES !== "undefined") ? LEARNING_GUIDES[link.guideId] : null;
+                const totalSteps = guide ? guide.steps.length : 0;
+                const doneMap = (state.guideSteps && state.guideSteps[link.guideId]) ? state.guideSteps[link.guideId] : {};
+                const doneSteps = guide ? guide.steps.filter((_, i) => !!doneMap[i]).length : 0;
+                return `
+                  <button type="button" data-guide-id="${link.guideId}" class="relative flex items-center justify-between gap-2 px-3 py-2.5 min-h-[40px] rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-left cursor-pointer">
+                    <span class="text-xs font-medium text-[var(--primary)] truncate">📖 ${link.label}</span>
+                    <span class="text-xs font-mono tabular-nums px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)] shrink-0">${doneSteps}/${totalSteps}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+        trunk.appendChild(nodeWrap);
+      });
+
+      wrap.appendChild(trunk);
+      container.appendChild(wrap);
+    }
+
+    function renderRoadmapCards(container, filtered) {
+      filtered.forEach(m => {
+        const doneCount = m.tasks.filter(t => state.checkedTasks[t.id]).length;
+        const total = m.tasks.length;
+        const isComplete = doneCount === total;
+
+        const card = document.createElement("article");
+        card.className = "bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col justify-between space-y-4";
+
+        const badgeClass = isComplete
+          ? "bg-[var(--success)] text-[var(--primary-foreground)]"
+          : "bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]";
+
+        card.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 text-xs font-semibold rounded-md ${badgeClass}">Month ${m.month}</span>
+                  <span class="text-xs text-[var(--muted-foreground)]">${m.domainLabel}</span>
+                </div>
+                <h3 class="text-base font-bold leading-snug">${m.title}</h3>
+              </div>
+              <span class="text-xs font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${doneCount}/${total}</span>
+            </div>
+
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${m.goal}</p>
+
+            <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 space-y-1">
+              <div class="text-xs font-semibold">実践成果物・演習</div>
+              <p class="text-xs text-[var(--muted-foreground)]">${m.project}</p>
+            </div>
+
+            <div class="space-y-1">
+              <div class="text-xs font-semibold text-[var(--muted-foreground)]">使用ツール・Linuxコマンド</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${m.tools.map(tool => `<span class="px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--content)]">${tool}</span>`).join("")}
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <div class="text-xs font-semibold text-[var(--muted-foreground)]">日本語教材ガイド（クリックで2ペイン学習画面）</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${m.links.map(link => `<button type="button" data-guide-id="${link.guideId}" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--primary)] hover:border-[var(--primary)] font-medium transition cursor-pointer">📖 ${link.label}</button>`).join("")}
+              </div>
+            </div>
+
+            <div class="pt-1 space-y-2">
+              <div class="text-xs font-semibold text-[var(--muted-foreground)]">演習チェックリスト</div>
+              <ul class="space-y-2">
+                ${m.tasks.map(t => {
+                  const checked = !!state.checkedTasks[t.id];
+                  const log = (state.practiceLogs && state.practiceLogs[t.id]) ? state.practiceLogs[t.id] : null;
+                  return `
+                    <li class="flex items-start justify-between gap-2">
+                      <label class="flex items-start gap-2.5 cursor-pointer text-xs leading-relaxed flex-1">
+                        <input type="checkbox" data-task-id="${t.id}" ${checked ? "checked" : ""} class="mt-0.5 accent-[var(--primary)] cursor-pointer shrink-0" />
+                        <span class="${checked ? "line-through text-[var(--muted-foreground)]" : ""}">${escapeHtml(t.text)}</span>
+                      </label>
+                      ${log ? `<button type="button" data-practice-id="${t.id}" title="再演習を記録 (+1)" class="px-1.5 py-0.5 text-xs font-mono rounded bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] text-[var(--primary)] shrink-0 cursor-pointer">Lv.${log.level}·×${log.count} 🔁</button>` : ""}
+                    </li>
+                  `;
+                }).join("")}
+              </ul>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderHardware() {
+      const list = document.getElementById("hardwareList");
+      list.innerHTML = "";
+      HARDWARE_DATA.forEach(item => {
+        const owned = !!state.ownedHardware[item.id];
+        const row = document.createElement("div");
+        row.className = "py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2";
+        row.innerHTML = `
+          <label class="flex items-start gap-2.5 cursor-pointer min-w-0">
+            <input type="checkbox" data-hw-id="${item.id}" ${owned ? "checked" : ""} class="mt-1 accent-[var(--primary)] cursor-pointer shrink-0" />
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs sm:text-sm font-medium ${owned ? "line-through text-[var(--muted-foreground)]" : ""}">${item.name}</span>
+                <span class="text-xs px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">${item.category}</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">${item.note}</p>
+            </div>
+          </label>
+          <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-6 sm:pl-0">
+            <span class="text-xs text-[var(--muted-foreground)]">${owned ? "準備済み" : "未準備"}</span>
+            <span class="text-xs sm:text-sm font-mono font-semibold tabular-nums ${owned ? "text-[var(--muted-foreground)] line-through" : ""}">${item.price === 0 ? "$0 (無料)" : `~$${item.price}`}</span>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      list.querySelectorAll("input[data-hw-id]").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const id = e.target.getAttribute("data-hw-id");
+          state.ownedHardware[id] = e.target.checked;
+          saveState();
+          renderKPIs();
+          renderHardware();
+        });
+      });
+    }
+
+    function renderResources() {
+      const grid = document.getElementById("resourceGrid");
+      grid.innerHTML = "";
+      const q = searchQuery.trim().toLowerCase();
+      const items = RESOURCES_DATA.filter(r => {
+        if (!q) return true;
+        return [r.name, r.tag, r.desc].join(" ").toLowerCase().includes(q);
+      });
+
+      if (items.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-xs text-[var(--muted-foreground)] py-4 text-center">一致するリソースはありません。</div>`;
+        return;
+      }
+
+      items.forEach(r => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "text-left w-full block bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] rounded-lg p-3 space-y-1 transition cursor-pointer";
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-semibold">${r.name}</span>
+            <span class="text-xs text-[var(--primary)] shrink-0">📖 解説</span>
+          </div>
+          <div class="text-xs text-[var(--primary)] font-medium">${r.tag}</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${r.desc}</p>
+        `;
+        card.addEventListener("click", () => openGuideModal(r.guideId));
+        grid.appendChild(card);
+      });
+    }
+
+    let activeGuideId = null;
+    let activeStepIndex = 0;
+
+    function renderGuideLeftPane(guide) {
+      const stepsDoneMap = state.guideSteps[activeGuideId] || {};
+      const doneCount = guide.steps.filter((_, idx) => !!stepsDoneMap[idx]).length;
+      const pct = guide.steps.length ? Math.round((doneCount / guide.steps.length) * 100) : 0;
+
+      const body = document.getElementById("guideModalBody");
+      body.innerHTML = `
+        <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 space-y-1">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">この教材で学ぶ目的</div>
+          <p class="text-xs leading-relaxed">${escapeHtml(guide.purpose)}</p>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[var(--muted-foreground)]">学ぶべきステップ（${doneCount}/${guide.steps.length} 完了）</span>
+            <span class="text-xs font-mono tabular-nums text-[var(--primary)]">${pct}%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
+            <div class="h-full bg-[var(--primary)] transition-all duration-300" style="width: ${pct}%"></div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button id="guidePrevStepBtn" type="button" ${activeStepIndex <= 0 ? "disabled" : ""} class="px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed">
+              ← 前へ
+            </button>
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Step ${activeStepIndex + 1} / ${guide.steps.length}</span>
+            <button id="guideNextStepBtn" type="button" class="px-2.5 py-1 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 cursor-pointer">
+              ${activeStepIndex < guide.steps.length - 1 ? "完了して次へ →" : "このステップを完了 ✓"}
+            </button>
+          </div>
+
+          <ol class="space-y-2 pt-1">
+            ${guide.steps.map((s, idx) => {
+              const isDone = !!stepsDoneMap[idx];
+              const isActive = idx === activeStepIndex;
+              const borderClass = isActive
+                ? "border-[var(--primary)] bg-[var(--content)] ring-1 ring-[var(--primary)]"
+                : "border-[var(--card-border)] bg-[var(--content)] opacity-85";
+              return `
+                <li data-step-card="${idx}" class="border ${borderClass} rounded-lg p-2.5 transition cursor-pointer">
+                  <div class="flex items-start gap-2">
+                    <input type="checkbox" data-guide-step="${idx}" ${isDone ? "checked" : ""} class="mt-0.5 accent-[var(--primary)] cursor-pointer shrink-0" />
+                    <div class="space-y-0.5 min-w-0 flex-1">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="text-xs font-semibold ${isActive ? "text-[var(--primary)]" : "text-[var(--muted-foreground)]"}">Step ${idx + 1}</span>
+                        ${isActive ? `<span class="text-xs px-1.5 py-0.2 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">現在</span>` : ""}
+                      </div>
+                      <p class="text-xs leading-relaxed ${isDone ? "line-through text-[var(--muted-foreground)]" : ""}">${escapeHtml(s)}</p>
+                    </div>
+                  </div>
+                </li>
+              `;
+            }).join("")}
+          </ol>
+        </div>
+
+        ${guide.code ? `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[var(--muted-foreground)]">${escapeHtml(guide.codeTitle || "コマンド / コード例")}</span>
+              <button id="copyGuideCodeBtn" type="button" class="px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer">コピー</button>
+            </div>
+            <pre class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3 overflow-x-auto text-xs font-mono leading-relaxed"><code>${escapeHtml(guide.code)}</code></pre>
+          </div>
+        ` : ""}
+
+        ${guide.pitfalls && guide.pitfalls.length ? `
+          <div class="bg-[var(--content)] border border-[var(--warning)] rounded-lg p-3 space-y-1">
+            <div class="text-xs font-semibold text-[var(--warning)]">注意点 &amp; つまずき対策</div>
+            <ul class="list-disc pl-4 space-y-1 text-xs">
+              ${guide.pitfalls.map(p => `<li>${escapeHtml(p)}</li>`).join("")}
+            </ul>
+          </div>
+        ` : ""}
+      `;
+
+      body.querySelectorAll("li[data-step-card]").forEach(el => {
+        el.addEventListener("click", (e) => {
+          if (e.target.tagName === "INPUT") return;
+          activeStepIndex = Number(el.getAttribute("data-step-card"));
+          renderGuideLeftPane(guide);
+        });
+      });
+
+      body.querySelectorAll("input[data-guide-step]").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const idx = Number(e.target.getAttribute("data-guide-step"));
+          if (!state.guideSteps[activeGuideId]) state.guideSteps[activeGuideId] = {};
+          state.guideSteps[activeGuideId][idx] = e.target.checked;
+          saveState();
+          renderGuideLeftPane(guide);
+        });
+      });
+
+      document.getElementById("guidePrevStepBtn").addEventListener("click", () => {
+        if (activeStepIndex > 0) {
+          activeStepIndex--;
+          renderGuideLeftPane(guide);
+        }
+      });
+
+      document.getElementById("guideNextStepBtn").addEventListener("click", () => {
+        if (!state.guideSteps[activeGuideId]) state.guideSteps[activeGuideId] = {};
+        state.guideSteps[activeGuideId][activeStepIndex] = true;
+        saveState();
+        if (activeStepIndex < guide.steps.length - 1) activeStepIndex++;
+        renderGuideLeftPane(guide);
+      });
+
+      const copyBtn = document.getElementById("copyGuideCodeBtn");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(guide.code);
+            copyBtn.textContent = "コピー済み";
+            setTimeout(() => { copyBtn.textContent = "コピー"; }, 1500);
+          } catch (e) {}
+        });
+      }
+    }
+
+    function openGuideModal(guideId) {
+      const guide = (typeof LEARNING_GUIDES !== "undefined") ? LEARNING_GUIDES[guideId] : null;
+      if (!guide) return;
+
+      activeGuideId = guideId;
+      const stepsDoneMap = state.guideSteps[guideId] || {};
+      const firstIncomplete = guide.steps.findIndex((_, idx) => !stepsDoneMap[idx]);
+      activeStepIndex = firstIncomplete >= 0 ? firstIncomplete : 0;
+
+      document.getElementById("guideModalTag").textContent = guide.tag;
+      document.getElementById("guideModalTitle").textContent = guide.title;
+      document.getElementById("guideModalExtLink").href = guide.url;
+
+      renderGuideLeftPane(guide);
+
+      const iframePane = document.getElementById("guideModalIframePane");
+      if (guide.embeddable) {
+        iframePane.innerHTML = `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--card)] text-xs">
+            <span class="truncate text-[var(--muted-foreground)] font-mono">${escapeHtml(guide.url)}</span>
+            <button id="reloadIframeBtn" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] hover:opacity-80 shrink-0 cursor-pointer">再読み込み</button>
+          </div>
+          ${guide.embedNote ? `<div class="px-3 py-1.5 bg-[var(--content)] border-b border-[var(--border)] text-xs text-[var(--warning)]">${escapeHtml(guide.embedNote)}</div>` : ""}
+          <iframe id="guideLiveIframe" src="${guide.url}" title="${escapeHtml(guide.title)}" class="w-full flex-1 border-0 bg-white" referrerpolicy="no-referrer-when-downgrade" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+        `;
+        document.getElementById("reloadIframeBtn").addEventListener("click", () => {
+          const ifr = document.getElementById("guideLiveIframe");
+          if (ifr) ifr.src = guide.url;
+        });
+      } else {
+        iframePane.innerHTML = `
+          <div class="flex-1 flex items-center justify-center p-6">
+            <div class="max-w-md bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center space-y-3">
+              <div class="text-sm font-semibold">この教材サイトは iframe 埋め込みに対応していません</div>
+              <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${escapeHtml(guide.embedNote || "外部サイトのセキュリティポリシーにより、ページ内での埋め込み表示がブロックされています。")}</p>
+              <div class="pt-1">
+                <a href="${guide.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+                  別タブで教材を開いて進める ↗
+                </a>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">左側のステップガイドと Linux ターミナルを並べて演習を進められます。</p>
+            </div>
+          </div>
+        `;
+      }
+
+      const modal = document.getElementById("guideModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeGuideModal() {
+      const modal = document.getElementById("guideModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      const iframePane = document.getElementById("guideModalIframePane");
+      if (iframePane) iframePane.innerHTML = "";
+      renderRoadmap();
+    }
+
+    document.getElementById("guideModalCloseBtn").addEventListener("click", closeGuideModal);
+    document.getElementById("guideModal").addEventListener("click", (e) => {
+      if (e.target.id === "guideModal") closeGuideModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeGuideModal();
+    });
+
+    function setModalMobilePane(mode) {
+      const body = document.getElementById("guideModalBody");
+      const iframePane = document.getElementById("guideModalIframePane");
+      document.querySelectorAll(".modal-pane-btn").forEach(btn => {
+        const active = btn.getAttribute("data-modal-pane") === mode;
+        btn.className = active
+          ? "modal-pane-btn flex-1 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "modal-pane-btn flex-1 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer";
+      });
+
+      if (mode === "guide") {
+        body.className = "w-full lg:w-[430px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto border-b lg:border-b-0 lg:border-r border-[var(--border)] p-4 space-y-4 text-xs sm:text-sm leading-relaxed";
+        iframePane.className = "hidden lg:flex flex-1 min-h-0 flex-col bg-[var(--content)]";
+      } else if (mode === "iframe") {
+        body.className = "hidden lg:block w-full lg:w-[430px] shrink-0 lg:h-full overflow-y-auto lg:border-r border-[var(--border)] p-4 space-y-4 text-xs sm:text-sm leading-relaxed";
+        iframePane.className = "flex flex-1 min-h-0 flex-col bg-[var(--content)]";
+      } else {
+        body.className = "w-full lg:w-[430px] shrink-0 h-[45%] lg:h-full overflow-y-auto border-b lg:border-b-0 lg:border-r border-[var(--border)] p-4 space-y-4 text-xs sm:text-sm leading-relaxed";
+        iframePane.className = "flex flex-1 min-h-0 flex-col bg-[var(--content)]";
+      }
+    }
+
+    document.querySelectorAll(".modal-pane-btn").forEach(btn => {
+      btn.addEventListener("click", () => setModalMobilePane(btn.getAttribute("data-modal-pane")));
+    });
+
+    function updateSectionsVisibility() {
+      const secRoadmap = document.getElementById("sec-roadmap");
+      const secResources = document.getElementById("sec-resources");
+      const secPhilosophy = document.getElementById("sec-philosophy");
+
+      secRoadmap.classList.toggle("hidden", currentView !== "all" && currentView !== "roadmap");
+      secResources.classList.toggle("hidden", currentView !== "all" && currentView !== "resources");
+      secPhilosophy.classList.toggle("hidden", currentView !== "all" && currentView !== "philosophy");
+    }
+
+    document.querySelectorAll(".view-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentView = btn.getAttribute("data-view");
+        document.querySelectorAll(".view-btn").forEach(b => {
+          b.className = "view-btn px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer";
+        });
+        btn.className = "view-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer";
+        updateSectionsVisibility();
+      });
+    });
+
+    document.querySelectorAll(".layout-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentLayout = btn.getAttribute("data-layout");
+        document.querySelectorAll(".layout-btn").forEach(b => {
+          b.className = "layout-btn px-2.5 py-1 text-xs rounded-md text-[var(--foreground)] cursor-pointer";
+        });
+        btn.className = "layout-btn px-2.5 py-1 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer";
+        renderRoadmap();
+      });
+    });
+
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.getAttribute("data-filter");
+        document.querySelectorAll(".filter-btn").forEach(b => {
+          b.className = "filter-btn px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer";
+        });
+        btn.className = "filter-btn px-2.5 py-1 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer";
+        renderRoadmap();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderRoadmap();
+      renderResources();
+    });
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      localStorage.setItem("cybersec_roadmap_theme", isDark ? "dark" : "light");
+    });
+
+    function renderAll() {
+      renderKPIs();
+      renderSkills();
+      renderReviewPanel();
+      renderRoadmap();
+      renderHardware();
+      renderResources();
+    }
+
+    document.getElementById("exportIcsBtn").addEventListener("click", () => {
+      const logs = state.practiceLogs || {};
+      const events = [];
+      ROADMAP_DATA.forEach(m => {
+        m.tasks.forEach(t => {
+          const log = logs[t.id];
+          if (state.checkedTasks[t.id] && log && log.nextReview) {
+            const dt = log.nextReview.replace(/-/g, "");
+            events.push([
+              "BEGIN:VEVENT",
+              `UID:${t.id}-${dt}@cybersec-roadmap`,
+              `DTSTART;VALUE=DATE:${dt}`,
+              `SUMMARY:[CyberSec復習 M${m.month}] ${t.text.slice(0, 60)}`,
+              `DESCRIPTION:現在の習熟度 Lv.${log.level} (${log.count}回演習)。ダッシュボードで反復演習しましょう: https://chiba244qq.github.io/cybersecurity-roadmap-dashboard/`,
+              "END:VEVENT"
+            ].join("\r\n"));
+          }
+        });
+      });
+
+      if (events.length === 0) {
+        alert("復習予定が登録されている演習項目がまだありません。まずタスクを1つ以上チェックしてください。");
+        return;
+      }
+
+      const ics = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Cyber Security Roadmap Dashboard//JP",
+        ...events,
+        "END:VCALENDAR"
+      ].join("\r\n");
+
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cybersec-review-schedule.ics";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cybersec-roadmap-backup-${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("importJsonInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          state = {
+            checkedTasks: parsed.checkedTasks || {},
+            ownedHardware: parsed.ownedHardware || {},
+            guideSteps: parsed.guideSteps || {},
+            practiceLogs: parsed.practiceLogs || {},
+            dailyActivity: parsed.dailyActivity || {}
+          };
+          saveState();
+          renderAll();
+        } catch (err) {
+          alert("JSONファイルの読み込みに失敗しました。");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("resetProgressBtn").addEventListener("click", () => {
+      state = { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {} };
+      saveState();
+      renderAll();
+    });
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(min-width: 1024px)");
+      if (mq.addEventListener) {
+        mq.addEventListener("change", () => {
+          if (currentLayout === "tree") renderRoadmap();
+        });
+      }
+    }
+
+    renderAll();
+    updateSectionsVisibility();
+  </script>
+</body>
+</html>
