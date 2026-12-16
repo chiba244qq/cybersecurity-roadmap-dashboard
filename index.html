@@ -235,9 +235,12 @@
 
       <div id="roadmapTreeLegend" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">
         <span class="font-semibold text-[var(--foreground)]">ツリー凡例:</span>
-        <span>● 実線: メインルート（Month 1→6）</span>
-        <span>┄ 左枝: 日々のLinux演習タスク（チェックで完了 / 🔁で反復）</span>
-        <span>┄ 右枝: 日本語教材ガイド（クリックで2ペイン学習画面）</span>
+        <span>● 実線: メインルート（Month 1→8）</span>
+        <span>┄ 左枝: 演習タスク（チェックで完了 / 🔁で反復）</span>
+        <span>┄ 右枝: 日本語教材ガイド（クリックで Iframe 学習画面）</span>
+        <button id="toggleTreeModeBtn" type="button" class="ml-auto px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--primary)] hover:border-[var(--primary)] cursor-pointer">
+          横SVGツリー固定: OFF
+        </button>
       </div>
 
       <div id="roadmapContainer" class="space-y-4"></div>
@@ -604,11 +607,16 @@
     let state = loadState();
     let currentView = "all";
     let currentLayout = "tree";
+    let forceHorizontalTree = false;
     let currentFilter = "all";
     let searchQuery = "";
 
     function escapeHtml(str) {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function formatInlineCode(str) {
+      return escapeHtml(str).replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)] font-mono text-[var(--foreground)]">$1</code>');
     }
 
     function renderKPIs() {
@@ -814,7 +822,7 @@
     }
 
     function renderRoadmapTree(container, filtered) {
-      if (window.innerWidth < 1024) {
+      if (!forceHorizontalTree && window.innerWidth < 640) {
         renderRoadmapVerticalTree(container, filtered);
         return;
       }
@@ -839,7 +847,7 @@
       rootWrap.className = "flex justify-center";
       rootWrap.innerHTML = `
         <div id="tree-node-root" class="px-5 py-2.5 rounded-xl border-2 border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm shadow-md">
-          🛡️ Cyber Security Linux ロードマップ（6ヶ月）
+          🛡️ Cyber Security Linux ロードマップ（全8テーマ）
         </div>
       `;
       content.appendChild(rootWrap);
@@ -867,7 +875,7 @@
                 <div data-branch-parent="tree-node-m${m.month}" data-branch-side="left" data-branch-done="${checked}" class="w-full flex items-start justify-between gap-2 px-3 py-2 rounded-lg border-2 ${checked ? "border-[var(--success)] bg-[var(--content)]" : "border-[var(--border)] bg-[var(--background)]"} hover:border-[var(--primary)] transition shadow-xs">
                   <label class="flex items-start gap-2 cursor-pointer min-w-0 flex-1">
                     <input type="checkbox" data-task-id="${t.id}" ${checked ? "checked" : ""} class="mt-0.5 accent-[var(--primary)] cursor-pointer shrink-0" />
-                    <span class="text-xs leading-snug ${checked ? "line-through text-[var(--muted-foreground)]" : ""}">${escapeHtml(t.text)}</span>
+                    <span class="text-xs leading-snug ${checked ? "line-through text-[var(--muted-foreground)]" : ""}">${formatInlineCode(t.text)}</span>
                   </label>
                   ${log ? `<button type="button" data-practice-id="${t.id}" title="再演習を記録 (+1)" class="px-1.5 py-0.5 text-xs font-mono rounded bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] text-[var(--primary)] shrink-0 cursor-pointer">Lv.${log.level}·×${log.count} 🔁</button>` : ""}
                 </div>
@@ -1032,7 +1040,7 @@
                   <div class="absolute -left-[18px] top-1/2 w-4 border-t-2 border-dashed border-[var(--border)]"></div>
                   <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
                     <input type="checkbox" data-task-id="${t.id}" ${checked ? "checked" : ""} class="mt-0.5 w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
-                    <span class="text-xs leading-snug ${checked ? "line-through text-[var(--muted-foreground)]" : ""}">${escapeHtml(t.text)}</span>
+                    <span class="text-xs leading-snug ${checked ? "line-through text-[var(--muted-foreground)]" : ""}">${formatInlineCode(t.text)}</span>
                   </label>
                   ${log ? `<button type="button" data-practice-id="${t.id}" class="px-2 py-1 text-xs font-mono rounded bg-[var(--card)] border border-[var(--border)] text-[var(--primary)] shrink-0 cursor-pointer">Lv.${log.level}·×${log.count} 🔁</button>` : ""}
                 </div>
@@ -1795,8 +1803,14 @@
       renderAll();
     });
 
+    document.getElementById("toggleTreeModeBtn").addEventListener("click", () => {
+      forceHorizontalTree = !forceHorizontalTree;
+      document.getElementById("toggleTreeModeBtn").textContent = `横SVGツリー固定: ${forceHorizontalTree ? "ON" : "OFF"}`;
+      renderRoadmap();
+    });
+
     if (window.matchMedia) {
-      const mq = window.matchMedia("(min-width: 1024px)");
+      const mq = window.matchMedia("(min-width: 640px)");
       if (mq.addEventListener) {
         mq.addEventListener("change", () => {
           if (currentLayout === "tree") renderRoadmap();
