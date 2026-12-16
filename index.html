@@ -110,8 +110,8 @@
 
         <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-1">
           <div class="text-xs text-[var(--muted-foreground)]">完了フェーズ</div>
-          <div id="kpiMonthsDone" class="text-xl font-bold tabular-nums">0 / 6 <span class="text-xs font-normal text-[var(--muted-foreground)]">ヶ月</span></div>
-          <div class="text-xs text-[var(--muted-foreground)]">目標: Writeup＋堅牢化実証</div>
+          <div id="kpiMonthsDone" class="text-xl font-bold tabular-nums">0 / 8 <span class="text-xs font-normal text-[var(--muted-foreground)]">テーマ</span></div>
+          <div class="text-xs text-[var(--muted-foreground)]">目標: Writeup＋AI攻防実証</div>
         </div>
 
         <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-1">
@@ -133,7 +133,7 @@
           <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">領域別 取り組み状況</h2>
           <span class="text-xs text-[var(--muted-foreground)]">チェックリストと連動</span>
         </div>
-        <div id="skillBars" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+        <div id="skillBars" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
       </div>
 
       <!-- Spaced Repetition & Habit Tracker Panel -->
@@ -447,26 +447,67 @@
           { id: "s6-3", text: "GitHub Actions で Trivy 検査を自動実行するサンプルリポジトリを組む" },
           { id: "s6-4", text: "これまでの検証・防御手順の Writeup を整理してポートフォリオを公開する" }
         ]
+      },
+      {
+        month: 7,
+        title: "AI Red Team（LLM脆弱性 & AI支援攻撃）",
+        domain: "aired",
+        domainLabel: "AI Red Team",
+        goal: "LLM・AIエージェント特有の攻撃面（プロンプト注入・過剰権限）と、AIを使った自動脆弱性検証を理解する。",
+        project: "Lakera Gandalf 攻略 ＋ ローカル LLM に対する Garak 脆弱性スキャンレポート作成",
+        tools: ["NVIDIA Garak", "Microsoft PyRIT", "Ollama (Local LLM)", "MITRE ATLAS"],
+        links: [
+          { label: "OWASP LLM Top 10", guideId: "owasp_llm" },
+          { label: "MITRE ATLAS", guideId: "mitre_atlas" },
+          { label: "Lakera Gandalf", guideId: "gandalf" },
+          { label: "NVIDIA Garak", guideId: "garak" },
+          { label: "Microsoft PyRIT", guideId: "pyrit" }
+        ],
+        tasks: [
+          { id: "s7-1", text: "MITRE ATLAS と OWASP LLM Top 10 を比較し、AI 固有の攻撃面を整理する" },
+          { id: "s7-2", text: "Lakera Gandalf で多層ガードレールを突破するプロンプト手法を検証する" },
+          { id: "s7-3", text: "NVIDIA Garak を Linux で実行し、ローカル LLM の耐性を自動スキャンする" },
+          { id: "s7-4", text: "PyRIT またはローカル LLM を用いて脆弱コード監査・攻撃ツリー生成を試す" }
+        ]
+      },
+      {
+        month: 8,
+        title: "AI Blue Team（AI検知 & Guardrails防御）",
+        domain: "aiblue",
+        domainLabel: "AI Blue Team",
+        goal: "AI をログ解析・Sigma ルール生成に活用しつつ、AI システム自体を守る多層防御（Guardrails）を実装する。",
+        project: "Sigma ルール生成＆誤検知レビュー ＋ LLM Guard による入出力防御パイプライン構築",
+        tools: ["SigmaHQ", "ProtectAI LLM Guard", "Python", "Docker Sandbox"],
+        links: [
+          { label: "SigmaHQ (検知ルール)", guideId: "sigmahq" },
+          { label: "ProtectAI LLM Guard", guideId: "llm_guard" }
+        ],
+        tasks: [
+          { id: "s8-1", text: "SigmaHQ の YAML 構文を学び、Linux `auditd`/`auth.log` 検知ルールを書く" },
+          { id: "s8-2", text: "ローカル LLM や Python で生ログのアラート要約・Sigma ルール生成支援を行う" },
+          { id: "s8-3", text: "LLM Guard を導入し、PromptInjection / Secrets / PII マスキングを検証する" },
+          { id: "s8-4", text: "AI エージェントのツール実行（Excessive Agency）を最小権限コンテナで制限する" }
+        ]
       }
     ];
 
     const HARDWARE_DATA = [
-      { id: "env-linux", name: "Linux 実行環境 (Ubuntu / Debian / Kali VM または WSL2)", category: "Month 1–6 / 必須基盤", price: 0, note: "Mac の場合は UTM / Lima / OrbStack 等、Windows の場合は WSL2 / VirtualBox を無料利用可" },
-      { id: "env-docker", name: "Docker Engine / Docker Compose", category: "Month 3–6 / ローカルラボ必須", price: 0, note: "OWASP Juice Shop やテスト用 Linux 環境の安全な起動・破棄に使用" },
-      { id: "env-cli", name: "OSS 解析ツール (Wireshark / tcpdump / Trivy / Burp CE)", category: "Month 1–6 / 無料OSS群", price: 0, note: "すべて無料版・オープンソースで日々の演習が可能" },
-      { id: "env-thm", name: "【任意】オンライン演習有料プラン (TryHackMe / HTB 等)", category: "オプション / 月額目安", price: 14, note: "無料演習（Bandit / PortSwigger / picoCTF）だけでも十分進められます" },
-      { id: "env-pi", name: "【任意】実験用ミニPC / Raspberry Pi（物理検証用）", category: "オプション / 自宅ラボ拡張", price: 60, note: "自宅LAN内でファイアウォールや IDS を実機テストしたい場合の任意機材" }
+      { id: "env-linux", name: "Linux 実行環境 (Ubuntu / Debian / Kali VM または WSL2)", category: "基礎 / 必須基盤", price: 0, note: "Mac の場合は UTM / Lima / OrbStack 等、Windows の場合は WSL2 / VirtualBox を無料利用可" },
+      { id: "env-docker", name: "Docker Engine / Docker Compose", category: "ローカルラボ必須", price: 0, note: "OWASP Juice Shop やテスト用 Linux 環境の安全な起動・破棄に使用" },
+      { id: "env-ollama", name: "Ollama (ローカル LLM 実行環境)", category: "Theme 7–8 / AI攻防必須", price: 0, note: "API課金なしで Garak / PyRIT / AI SOC ログ解析・Sigma生成の検証をローカル完結できます" },
+      { id: "env-cli", name: "OSS 解析ツール (Wireshark / tcpdump / Trivy / Burp CE)", category: "無料OSS群", price: 0, note: "すべて無料版・オープンソースで日々の演習が可能" },
+      { id: "env-thm", name: "【任意】オンライン演習有料プラン (TryHackMe / HTB 等)", category: "オプション / 月額目安", price: 14, note: "無料演習（Bandit / PortSwigger / Gandalf）だけでも十分進められます" }
     ];
 
     const RESOURCES_DATA = [
-      { guideId: "bandit", name: "OverTheWire: Bandit", tag: "Month 2 / Linux 演習", desc: "SSH接続とLinux基本コマンド・権限探索をゲーム形式で毎日学べる無料演習場。" },
-      { guideId: "portswigger", name: "PortSwigger Web Security Academy", tag: "Month 3 / Web脆弱性", desc: "SQLi / XSS / CSRF 等の実践ラボをブラウザ上で無料体験できる定番教材。" },
-      { guideId: "juiceshop", name: "OWASP Juice Shop", tag: "Month 3 / ローカルDocker", desc: "自分のPC内に安全な脆弱性テスト環境を立ち上げて反復練習できるアプリ。" },
-      { guideId: "gtfobins", name: "GTFOBins", tag: "Month 4 / Linux 権限", desc: "Linux標準コマンドの誤ったsudo/SUID設定によるリスクを学ぶリファレンス。" },
-      { guideId: "picoctf", name: "picoCTF", tag: "Month 4 / 総合CTF", desc: "ネットワーク・フォレンジック・Linux・Webの常設問題が揃う無料CTF。" },
-      { guideId: "ubuntu_sec", name: "Ubuntu Server Security", tag: "Month 5 / 防御・FW", desc: "UFW / SSH鍵認証 / ログ監査などLinuxサーバー堅牢化の公式ガイド。" },
-      { guideId: "suricata", name: "Suricata Docs", tag: "Month 5 / 侵入検知(IDS)", desc: "pcapファイルや通信をルールベースで検知するOSS侵入検知システム。" },
-      { guideId: "trivy", name: "Aqua Trivy Docs", tag: "Month 6 / DevSecOps", desc: "Dockerイメージや設定ファイルの脆弱性・シークレット混入を検査するCLI。" }
+      { guideId: "bandit", name: "OverTheWire: Bandit", tag: "Phase 2 / Linux 演習", desc: "SSH接続とLinux基本コマンド・権限探索をゲーム形式で毎日学べる無料演習場。" },
+      { guideId: "portswigger", name: "PortSwigger Web Security Academy", tag: "Phase 3 / Web脆弱性", desc: "SQLi / XSS / CSRF 等の実践ラボをブラウザ上で無料体験できる定番教材。" },
+      { guideId: "juiceshop", name: "OWASP Juice Shop", tag: "Phase 3 / ローカルDocker", desc: "自分のPC内に安全な脆弱性テスト環境を立ち上げて反復練習できるアプリ。" },
+      { guideId: "gtfobins", name: "GTFOBins", tag: "Phase 4 / Linux 権限", desc: "Linux標準コマンドの誤ったsudo/SUID設定によるリスクを学ぶリファレンス。" },
+      { guideId: "trivy", name: "Aqua Trivy Docs", tag: "Phase 6 / DevSecOps", desc: "Dockerイメージや設定ファイルの脆弱性・シークレット混入を検査するCLI。" },
+      { guideId: "gandalf", name: "Lakera Gandalf", tag: "Phase 7 / AI Red Team", desc: "多層ガードレールを突破するプロンプトインジェクションを実践形式で学べる。" },
+      { guideId: "garak", name: "NVIDIA Garak", tag: "Phase 7 / AI脆弱性スキャン", desc: "ローカルLLMに対してジェイルブレイクや難読化耐性を自動テストするCLI。" },
+      { guideId: "llm_guard", name: "ProtectAI LLM Guard", tag: "Phase 8 / AI Blue Team", desc: "プロンプト注入検知や機密情報マスキングを行う防御ガードレール実装。" }
     ];
 
     const STORAGE_KEY = "cybersec_roadmap_state_v1";
@@ -549,7 +590,7 @@
       document.getElementById("kpiProgressBar").style.width = `${pct}%`;
 
       const monthsDone = ROADMAP_DATA.filter(m => m.tasks.every(t => state.checkedTasks[t.id])).length;
-      document.getElementById("kpiMonthsDone").innerHTML = `${monthsDone} / 6 <span class="text-xs font-normal text-[var(--muted-foreground)]">ヶ月</span>`;
+      document.getElementById("kpiMonthsDone").innerHTML = `${monthsDone} / ${ROADMAP_DATA.length} <span class="text-xs font-normal text-[var(--muted-foreground)]">テーマ</span>`;
 
       const unownedItems = HARDWARE_DATA.filter(h => !state.ownedHardware[h.id]);
       const remaining = unownedItems.reduce((acc, h) => acc + h.price, 0);
@@ -561,7 +602,7 @@
     function renderSkills() {
       const container = document.getElementById("skillBars");
       container.innerHTML = "";
-      const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
+      const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)", "var(--chart-1)", "var(--chart-4)"];
       ROADMAP_DATA.forEach((m, idx) => {
         const done = m.tasks.filter(t => state.checkedTasks[t.id]).length;
         const pct = Math.round((done / m.tasks.length) * 100);
