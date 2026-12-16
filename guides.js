@@ -398,3 +398,24 @@ const LEARNING_GUIDES = {
     ]
   }
 };
+
+const SECURITY_GLOSSARY = [
+  { id: "g-tcp", term: "TCP 3ウェイハンドシェイク", tag: "Phase 1 / Network", desc: "SYN → SYN-ACK → ACK の3段階で通信を確立する仕組み。SYN スキャンや接続失敗の切り分けの基本。" },
+  { id: "g-pcap", term: "pcap / tcpdump", tag: "Phase 1 / Network", desc: "ネットワークパケットの記録形式（.pcap）と、Linux CLI で採取するコマンド（`tcpdump -ni any`）。" },
+  { id: "g-suid", term: "SUID / SGID", tag: "Phase 2,4 / Linux", desc: "実行時にファイル所有者の権限（例: root）で動く特殊パーミッション。不要な設定は権限昇格の原因になる。" },
+  { id: "g-pipefail", term: "set -euo pipefail", tag: "Phase 2 / Bash", desc: "エラー即終了(-e)・未定義変数エラー(-u)・パイプ失敗検知(-o pipefail)を有効にし、安全なスクリプトを書く設定。" },
+  { id: "g-sqli", term: "SQL インジェクション (SQLi)", tag: "Phase 3 / WebSec", desc: "入力値が SQL 文として解釈される脆弱性。プリペアドステートメント（プレースホルダ）で根本対策する。" },
+  { id: "g-xss", term: "XSS (Cross-Site Scripting)", tag: "Phase 3 / WebSec", desc: "悪意あるスクリプトを他人のブラウザ上で実行させる脆弱性。コンテキストに応じたエスケープと CSP で防御。" },
+  { id: "g-idor", term: "IDOR (安全でない直接オブジェクト参照)", tag: "Phase 3 / WebSec", desc: "URL やパラメータの ID を書き換えるだけで他人のデータにアクセスできてしまう認可不備（A01）。" },
+  { id: "g-httponly", term: "HttpOnly / SameSite Cookie", tag: "Phase 3 / WebSec", desc: "HttpOnly は JS からの Cookie 盗聴（XSS）を防ぎ、SameSite は別サイトからの不正送信（CSRF）を緩和する。" },
+  { id: "g-capdrop", term: "--cap-drop=ALL (Docker)", tag: "Phase 4 / Container", desc: "コンテナから Linux ケーパビリティ（特権）をすべて剥奪し、最小権限で動かすハードニングオプション。" },
+  { id: "g-ufw", term: "UFW / nftables", tag: "Phase 5 / Blue Team", desc: "Linux のファイアウォール。受信通信をデフォルト拒否（default deny incoming）にし、必要ポートのみ開ける。" },
+  { id: "g-suricata", term: "Suricata (IDS/IPS)", tag: "Phase 5 / Blue Team", desc: "ルール（sid, content 等）に基づいてパケットや `.pcap` から不審な通信を検知する OSS 侵入検知システム。" },
+  { id: "g-trivy", term: "Aqua Trivy", tag: "Phase 6 / DevSecOps", desc: "Docker イメージ・設定ファイル・シークレット混入の脆弱性（CVE）を検査する CLI スキャナー。" },
+  { id: "g-promptinj", term: "Prompt Injection (直接/間接)", tag: "Phase 7 / AI Red", desc: "自然言語入力や外部文書（RAG/Web）を通じて LLM のシステム指示を上書きし、意図しない動作をさせる攻撃。" },
+  { id: "g-agency", term: "Excessive Agency (過剰な権限)", tag: "Phase 7 / AI Red", desc: "AI エージェントに不要なシェル実行・DB更新権限を与えることで、誤動作やインジェクション時の被害が拡大する問題。" },
+  { id: "g-atlas", term: "MITRE ATLAS", tag: "Phase 7 / AI Red", desc: "MITRE ATT&CK の AI システム版。AI モデルの抽出・回避・汚染・プロンプト注入の戦術を体系化したフレームワーク。" },
+  { id: "g-garak", term: "NVIDIA Garak", tag: "Phase 7 / AI Red", desc: "LLM に対してジェイルブレイクやエンコーディング難読化などの耐性を自動テストする脆弱性スキャナー。" },
+  { id: "g-sigma", term: "Sigma ルール", tag: "Phase 8 / AI Blue", desc: "SIEM 製品に依存しない共通 YAML 形式で攻撃検知ロジックを記述する標準仕様。" },
+  { id: "g-llmguard", term: "LLM Guard (Guardrails)", tag: "Phase 8 / AI Blue", desc: "LLM の入出力の前後に挟み、プロンプト注入検知・機密情報（Secrets/PII）マスキングを行う防御ライブラリ。" }
+];

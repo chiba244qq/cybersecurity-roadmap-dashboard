@@ -164,6 +164,32 @@
 
         <div id="reviewQueueContainer" class="bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3 space-y-2"></div>
       </div>
+
+      <!-- AI Term Lookup & Flashcard Spaced Repetition -->
+      <div class="pt-3 border-t border-[var(--card-border)] grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- Left: Flashcard Quick Review -->
+        <div class="lg:col-span-6 bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">🧠 用語フラッシュカード反復</h2>
+            <span id="flashcardStats" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
+          </div>
+          <div id="flashcardBox" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2.5"></div>
+        </div>
+
+        <!-- Right: AI Term Lookup & Custom Card Builder -->
+        <div class="lg:col-span-6 bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">🤖 AI 用語質問（内蔵辞典 / Built-in AI / Ollama / Gemini）</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="termSearchInput" type="text" placeholder="用語を入力 (例: Excessive Agency, SUID, Sigma)" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+            <button id="termAskBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 shrink-0 cursor-pointer">調べる</button>
+          </div>
+          <div id="termResultBox" class="text-xs text-[var(--muted-foreground)] bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 min-h-[76px] space-y-2">
+            用語を入力して「調べる」を押すと、内蔵辞典の解説表示や AI（Chrome Built-in AI / ローカル Ollama / Gemini 連携）での解説取得ができます。
+          </div>
+        </div>
+      </div>
     </header>
 
     <!-- View Mode / Quick Section Filter -->
@@ -298,6 +324,9 @@
           <h3 id="guideModalTitle" class="text-sm sm:text-base font-bold leading-snug truncate"></h3>
         </div>
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <a id="guideModalTranslateLink" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 sm:py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:border-[var(--primary)] transition" title="Google翻訳経由で別タブ表示">
+            🌐 日本語翻訳 ↗
+          </a>
           <a id="guideModalExtLink" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 sm:py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--primary)] hover:border-[var(--primary)] transition">
             別タブ ↗
           </a>
@@ -541,11 +570,13 @@
             ownedHardware: parsed.ownedHardware || {},
             guideSteps: parsed.guideSteps || {},
             practiceLogs: parsed.practiceLogs || {},
-            dailyActivity: parsed.dailyActivity || {}
+            dailyActivity: parsed.dailyActivity || {},
+            vocabProgress: parsed.vocabProgress || {},
+            customTerms: parsed.customTerms || []
           };
         }
       } catch (e) {}
-      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {} };
+      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [] };
     }
 
     function saveState() {
@@ -1307,6 +1338,7 @@
       document.getElementById("guideModalTag").textContent = guide.tag;
       document.getElementById("guideModalTitle").textContent = guide.title;
       document.getElementById("guideModalExtLink").href = guide.url;
+      document.getElementById("guideModalTranslateLink").href = `https://translate.google.com/translate?sl=en&tl=ja&u=${encodeURIComponent(guide.url)}`;
 
       renderGuideLeftPane(guide);
 
@@ -1443,10 +1475,237 @@
       localStorage.setItem("cybersec_roadmap_theme", isDark ? "dark" : "light");
     });
 
+    function getAllTerms() {
+      const base = (typeof SECURITY_GLOSSARY !== "undefined") ? SECURITY_GLOSSARY : [];
+      const custom = state.customTerms || [];
+      return [...base, ...custom];
+    }
+
+    let currentFlashcardId = null;
+    let flashcardRevealed = false;
+
+    function renderFlashcards() {
+      const box = document.getElementById("flashcardBox");
+      const statsEl = document.getElementById("flashcardStats");
+      if (!box) return;
+
+      const allTerms = getAllTerms();
+      if (allTerms.length === 0) return;
+
+      const today = getTodayStr();
+      const prog = state.vocabProgress || {};
+      const dueList = allTerms.filter(item => {
+        const p = prog[item.id];
+        return !p || !p.nextReview || p.nextReview <= today;
+      });
+
+      const learnedCount = allTerms.filter(item => prog[item.id] && prog[item.id].count > 0).length;
+      statsEl.textContent = `本日残り: ${dueList.length} / 全 ${allTerms.length} 語 (学習済 ${learnedCount})`;
+
+      const pool = dueList.length > 0 ? dueList : allTerms;
+      let card = pool.find(i => i.id === currentFlashcardId) || pool[0];
+      currentFlashcardId = card.id;
+      const p = prog[card.id] || { level: 0, count: 0 };
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--primary)] font-medium">${escapeHtml(card.tag || "用語")}</span>
+          <span class="font-mono text-[var(--muted-foreground)]">Lv.${p.level} · ×${p.count}回</span>
+        </div>
+        <div class="text-sm font-bold">${escapeHtml(card.term)}</div>
+        ${flashcardRevealed
+          ? `<p class="text-xs text-[var(--muted-foreground)] leading-relaxed bg-[var(--content)] border border-[var(--card-border)] rounded p-2.5">${escapeHtml(card.desc)}</p>`
+          : `<div class="text-xs text-[var(--muted-foreground)] italic">「答えを見る」で解説を表示します</div>`
+        }
+        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+          ${!flashcardRevealed
+            ? `<button id="fcRevealBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">答えを見る</button>`
+            : `<button id="fcKnownBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--success)] text-[var(--primary-foreground)] font-medium cursor-pointer">覚えた (+1 / 次へ)</button>
+               <button id="fcAgainBtn" type="button" class="px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] cursor-pointer">もう一度</button>`
+          }
+          <button id="fcSkipBtn" type="button" class="ml-auto px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] cursor-pointer">次のカード →</button>
+        </div>
+      `;
+
+      const revealBtn = document.getElementById("fcRevealBtn");
+      if (revealBtn) {
+        revealBtn.addEventListener("click", () => {
+          flashcardRevealed = true;
+          renderFlashcards();
+        });
+      }
+
+      const knownBtn = document.getElementById("fcKnownBtn");
+      if (knownBtn) {
+        knownBtn.addEventListener("click", () => {
+          const nextLvl = Math.min(p.level + 1, REVIEW_INTERVALS.length);
+          const days = REVIEW_INTERVALS[nextLvl - 1];
+          if (!state.vocabProgress) state.vocabProgress = {};
+          state.vocabProgress[card.id] = {
+            level: nextLvl,
+            count: p.count + 1,
+            nextReview: addDaysStr(today, days)
+          };
+          state.dailyActivity[today] = (state.dailyActivity[today] || 0) + 1;
+          saveState();
+          flashcardRevealed = false;
+          const nextPool = getAllTerms().filter(item => {
+            const np = state.vocabProgress[item.id];
+            return (!np || !np.nextReview || np.nextReview <= today) && item.id !== card.id;
+          });
+          currentFlashcardId = nextPool.length ? nextPool[0].id : null;
+          renderAll();
+        });
+      }
+
+      const againBtn = document.getElementById("fcAgainBtn");
+      if (againBtn) {
+        againBtn.addEventListener("click", () => {
+          flashcardRevealed = false;
+          const idx = pool.findIndex(i => i.id === card.id);
+          currentFlashcardId = pool[(idx + 1) % pool.length].id;
+          renderFlashcards();
+        });
+      }
+
+      document.getElementById("fcSkipBtn").addEventListener("click", () => {
+        flashcardRevealed = false;
+        const idx = pool.findIndex(i => i.id === card.id);
+        currentFlashcardId = pool[(idx + 1) % pool.length].id;
+        renderFlashcards();
+      });
+    }
+
+    async function lookupTermWithAI(rawQuery) {
+      const q = rawQuery.trim();
+      const box = document.getElementById("termResultBox");
+      if (!q) return;
+
+      const all = getAllTerms();
+      const hits = all.filter(item =>
+        item.term.toLowerCase().includes(q.toLowerCase()) ||
+        item.desc.toLowerCase().includes(q.toLowerCase())
+      );
+
+      if (hits.length > 0) {
+        box.innerHTML = `
+          <div class="space-y-2">
+            ${hits.slice(0, 3).map(h => `
+              <div class="border-b border-[var(--card-border)] last:border-b-0 pb-1.5 last:pb-0">
+                <div class="font-semibold text-[var(--foreground)]">${escapeHtml(h.term)} <span class="text-[var(--primary)] font-normal">(${escapeHtml(h.tag)})</span></div>
+                <p class="text-[var(--muted-foreground)] mt-0.5">${escapeHtml(h.desc)}</p>
+              </div>
+            `).join("")}
+            <div class="pt-1 flex flex-wrap gap-1.5">
+              <button id="askDeepAiBtn" type="button" class="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--content)] text-[var(--primary)] cursor-pointer">🤖 AIでさらに詳しく聞く</button>
+            </div>
+          </div>
+        `;
+        document.getElementById("askDeepAiBtn").addEventListener("click", () => runLiveAiExplain(q, box));
+      } else {
+        await runLiveAiExplain(q, box);
+      }
+    }
+
+    async function runLiveAiExplain(term, box) {
+      const prompt = `サイバーセキュリティおよびLinuxの文脈で「${term}」とは何か、具体例と攻撃/防御上のポイントを日本語で簡潔に3〜4行で解説してください。`;
+      box.innerHTML = `<div class="text-xs text-[var(--muted-foreground)]">AI へ問い合わせ中...</div>`;
+
+      // 1. Chrome Built-in AI (Prompt API)
+      try {
+        const lm = window.LanguageModel || (window.ai && window.ai.languageModel);
+        if (lm && typeof lm.create === "function") {
+          const avail = typeof lm.availability === "function" ? await lm.availability() : "available";
+          if (avail !== "unavailable") {
+            const session = await lm.create();
+            const reply = await session.prompt(prompt);
+            renderAiReplyBox(box, term, reply, "Chrome Built-in AI (Gemini Nano)");
+            return;
+          }
+        }
+      } catch (e) {}
+
+      // 2. Local Ollama (http://localhost:11434)
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch("http://localhost:11434/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "llama3.2", prompt, stream: false }),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.response) {
+            renderAiReplyBox(box, term, data.response, "Local Ollama");
+            return;
+          }
+        }
+      } catch (e) {}
+
+      // 3. Fallback: Copy prompt & open Web Gemini
+      box.innerHTML = `
+        <div class="space-y-2">
+          <div class="text-[var(--foreground)] font-medium">内蔵辞典に該当がなく、ブラウザ内 AI / ローカル Ollama が未起動です。</div>
+          <p class="text-[var(--muted-foreground)]">以下のボタンで質問文をコピーし、Web 版 Gemini でそのまま意味を質問できます。</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="copyOpenGeminiBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">📋 質問コピーして Gemini を開く ↗</button>
+            <button id="addManualTermBtn" type="button" class="px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] cursor-pointer">＋ 解説メモをカード登録</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("copyOpenGeminiBtn").addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(prompt); } catch (e) {}
+        window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
+      });
+
+      document.getElementById("addManualTermBtn").addEventListener("click", () => {
+        const memo = window.prompt(`「${term}」の解説メモを入力してフラッシュカードに追加:`);
+        if (memo && memo.trim()) {
+          if (!state.customTerms) state.customTerms = [];
+          state.customTerms.push({ id: `c-${Date.now()}`, term, tag: "カスタム用語", desc: memo.trim() });
+          saveState();
+          renderFlashcards();
+          box.innerHTML = `<div class="text-[var(--success)] font-medium">「${escapeHtml(term)}」をフラッシュカードに追加しました！</div>`;
+        }
+      });
+    }
+
+    function renderAiReplyBox(box, term, reply, sourceName) {
+      box.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-[var(--foreground)]">${escapeHtml(term)}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)]">${escapeHtml(sourceName)}</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] whitespace-pre-wrap leading-relaxed">${escapeHtml(reply)}</p>
+          <button id="saveAiTermBtn" type="button" class="px-2.5 py-1 text-xs rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">＋ この解説を反復カードに追加</button>
+        </div>
+      `;
+      document.getElementById("saveAiTermBtn").addEventListener("click", () => {
+        if (!state.customTerms) state.customTerms = [];
+        state.customTerms.push({ id: `c-${Date.now()}`, term, tag: "AI追加カード", desc: reply.trim() });
+        saveState();
+        renderFlashcards();
+        document.getElementById("saveAiTermBtn").textContent = "✓ 追加済み";
+      });
+    }
+
+    document.getElementById("termAskBtn").addEventListener("click", () => {
+      lookupTermWithAI(document.getElementById("termSearchInput").value);
+    });
+    document.getElementById("termSearchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") lookupTermWithAI(e.target.value);
+    });
+
     function renderAll() {
       renderKPIs();
       renderSkills();
       renderReviewPanel();
+      renderFlashcards();
       renderRoadmap();
       renderHardware();
       renderResources();
@@ -1516,7 +1775,9 @@
             ownedHardware: parsed.ownedHardware || {},
             guideSteps: parsed.guideSteps || {},
             practiceLogs: parsed.practiceLogs || {},
-            dailyActivity: parsed.dailyActivity || {}
+            dailyActivity: parsed.dailyActivity || {},
+            vocabProgress: parsed.vocabProgress || {},
+            customTerms: parsed.customTerms || []
           };
           saveState();
           renderAll();
@@ -1529,7 +1790,7 @@
     });
 
     document.getElementById("resetProgressBtn").addEventListener("click", () => {
-      state = { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {} };
+      state = { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [] };
       saveState();
       renderAll();
     });
