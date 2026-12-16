@@ -448,17 +448,17 @@
         domainLabel: "防御・監視",
         goal: "攻撃を「防ぎ・検知する」側として、FW・SSH堅牢化・ログ監視・IDSルールを実践する。",
         project: "Ubuntu サーバー堅牢化手順書 ＋ Suricata による `.pcap` オフライン検知テスト",
-        tools: ["UFW / nftables", "sshd_config", "Suricata", "Wazuh"],
+        tools: ["UFW / nftables", "jq / journalctl", "Suricata (-r)", "Wazuh (任意UI)"],
         links: [
           { label: "Ubuntu Server Security", guideId: "ubuntu_sec" },
-          { label: "Wazuh 公式Docs", guideId: "wazuh" },
+          { label: "CLI SIEM & Wazuh演習", guideId: "wazuh" },
           { label: "Suricata 公式Docs", guideId: "suricata" }
         ],
         tasks: [
           { id: "s5-1", text: "Ubuntu VM 上で UFW（受信デフォルト拒否＋SSH許可）を設定・確認する" },
           { id: "s5-2", text: "`sshd_config` の鍵認証強制・rootログイン禁止と `journalctl -u ssh` 監視を行う" },
           { id: "s5-3", text: "Suricata のカスタムルールを書き、Month 1 の `.pcap` をオフライン検査する" },
-          { id: "s5-4", text: "Wazuh / SIEM におけるログ収集→正規化→アラート発火の流れを整理する" }
+          { id: "s5-4", text: "`jq` と `journalctl` で JSON ログ異常抽出を行い、余裕時に Wazuh UI も確認する" }
         ]
       },
       {
@@ -509,13 +509,13 @@
         domainLabel: "AI Blue Team",
         goal: "AI をログ解析・Sigma ルール生成に活用しつつ、AI システム自体を守る多層防御（Guardrails）を実装する。",
         project: "Sigma ルール生成＆誤検知レビュー ＋ LLM Guard による入出力防御パイプライン構築",
-        tools: ["SigmaHQ", "ProtectAI LLM Guard", "Python", "Docker Sandbox"],
+        tools: ["SigmaHQ / sigma-cli", "ProtectAI LLM Guard", "Python", "Docker Sandbox"],
         links: [
           { label: "SigmaHQ (検知ルール)", guideId: "sigmahq" },
           { label: "ProtectAI LLM Guard", guideId: "llm_guard" }
         ],
         tasks: [
-          { id: "s8-1", text: "SigmaHQ の YAML 構文を学び、Linux `auditd`/`auth.log` 検知ルールを書く" },
+          { id: "s8-1", text: "SigmaHQ と `sigma-cli` で Linux 検知ルール（YAML）の構文検証・変換を行う" },
           { id: "s8-2", text: "ローカル LLM や Python で生ログのアラート要約・Sigma ルール生成支援を行う" },
           { id: "s8-3", text: "LLM Guard を導入し、PromptInjection / Secrets / PII マスキングを検証する" },
           { id: "s8-4", text: "AI エージェントのツール実行（Excessive Agency）を最小権限コンテナで制限する" }
@@ -527,7 +527,7 @@
       { id: "env-linux", name: "Linux 実行環境 (Ubuntu / Debian / Kali VM または WSL2)", category: "基礎 / 必須基盤", price: 0, note: "Mac の場合は UTM / Lima / OrbStack 等、Windows の場合は WSL2 / VirtualBox を無料利用可" },
       { id: "env-docker", name: "Docker Engine / Docker Compose", category: "ローカルラボ必須", price: 0, note: "OWASP Juice Shop やテスト用 Linux 環境の安全な起動・破棄に使用" },
       { id: "env-ollama", name: "Ollama (ローカル LLM 実行環境)", category: "Theme 7–8 / AI攻防必須", price: 0, note: "API課金なしで Garak / PyRIT / AI SOC ログ解析・Sigma生成の検証をローカル完結できます" },
-      { id: "env-cli", name: "OSS 解析ツール (Wireshark / tcpdump / Trivy / Burp CE)", category: "無料OSS群", price: 0, note: "すべて無料版・オープンソースで日々の演習が可能" },
+      { id: "env-cli", name: "OSS CLI 解析ツール (jq / tcpdump / Suricata / sigma-cli / Trivy)", category: "無料OSS群", price: 0, note: "重いSIEMサーバーなしでもCLI中心で日々のログ・検知演習が可能" },
       { id: "env-thm", name: "【任意】オンライン演習有料プラン (TryHackMe / HTB 等)", category: "オプション / 月額目安", price: 14, note: "無料演習（Bandit / PortSwigger / Gandalf）だけでも十分進められます" }
     ];
 

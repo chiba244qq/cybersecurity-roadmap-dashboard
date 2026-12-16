@@ -212,19 +212,20 @@ const LEARNING_GUIDES = {
     ]
   },
   "wazuh": {
-    title: "Wazuh 公式ドキュメント（SIEM / HIDS）",
-    tag: "Month 5 / ログ監視・検知エンジニアリング",
+    title: "SIEM & ログ検知演習（CLI中心 + Wazuh参照）",
+    tag: "Month 5 / 軽量 CLI ログ解析 & SIEM",
     url: "https://documentation.wazuh.com/current/index.html",
     embeddable: true,
-    purpose: "オープンソースの SIEM / XDR である Wazuh のアーキテクチャを通じ、Linux エージェントからのログ収集、改ざん検知（FIM）、アラートルール発火の流れを学びます。",
+    purpose: "重い SIEM サーバーを常駐させる前に、まずは軽量な Linux CLI（`jq`, `journalctl`, `grep`）で「ログ収集 → 正規化 → 相関検知」の本質を反復し、余裕がある時に Wazuh UI でも確認します。",
     steps: [
-      "ドキュメントの「Getting Started」と「Capabilities（File Integrity Monitoring, Log Data Analysis）」を読みます。",
-      "余裕があれば Docker Compose 版の Wazuh Single-node をローカル VM で動かし、テストイベント（SSH失敗連打など）がダッシュボードで検知される様子を確認します。"
+      "まず手元の Linux / Suricata が出力した JSON ログ（例: `eve.json`）や `journalctl -o json` を対象に、`jq` で「イベント種別・送信元IP・時刻」を抽出・集計します。",
+      "「同一 IP から短時間に 5 回以上の認証失敗」など、自分で検知条件を決めてワンライナーや Python スクリプトでアラート抽出を試します。",
+      "Wazuh 公式 Docs で「Rule / Decoder」の構造を読み、月 1〜2 回余裕があるときに Docker 版 Wazuh（または軽量 Grafana+Loki）で GUI アラート表示を体験します。"
     ],
-    codeTitle: "検知エンジニアリングの思考フレームワーク",
-    code: "1. テレメトリ確認: どのログ（auth.log / auditd / syslog）に痕跡が残るか\n2. 正規化・デコード: ログから送信元IP・ユーザー名・イベント種別を抽出\n3. 相関ルール: 「同一IPから60秒以内に5回以上認証失敗」等をアラート化",
+    codeTitle: "軽量 CLI 擬似 SIEM（jq による JSON ログ集計例）",
+    code: "# Suricata の eve.json からアラートだけを抽出して時刻・署名・送信元IPを表示\njq -r 'select(.event_type==\"alert\") | [.timestamp, .src_ip, .alert.signature] | @tsv' ./logs/eve.json\n\n# systemd ジャーナルを JSON 出力して SSH 関連イベントを抽出\njournalctl -u ssh -o json -n 50 | jq -r '.MESSAGE'",
     pitfalls: [
-      "Wazuh オールインワン環境はローカルで動かすとメモリを 4GB〜8GB 程度消費するため、PC スペックに余裕がない場合は公式ドキュメントとログ解析基礎（`auditd` / `journalctl`）の演習を優先してください。"
+      "Wazuh Single-node Docker は OpenSearch を含むためメモリを 4GB〜8GB 消費します。普段の日々の演習は `jq` と `sigma-cli` の CLI で軽量に回し、UI は必要な時だけ起動するのが継続のコツです。"
     ]
   },
   "suricata": {
@@ -235,10 +236,10 @@ const LEARNING_GUIDES = {
     purpose: "ネットワークトラフィックや `.pcap` ファイルを検査し、シグネチャルールに基づいて不審な通信を検知する IDS（侵入検知システム）のルール構造を学びます。",
     steps: [
       "「Rule Format（ルール構文）」の章を読み、`alert tcp any any -> any 80 (msg:\"...\"; content:\"...\"; sid:1000001;)` の意味を理解します。",
-      "Month 1 で保存した `.pcap` ファイルをローカルの Suricata にオフラインで読み込ませ（`suricata -r lab.pcap`）、`eve.json` に出力されるアラートを確認します。"
+      "Month 1 で保存した `.pcap` ファイルをローカルの Suricata にオフラインで読み込ませ（`suricata -r lab.pcap`）、`eve.json` に出力されるアラートを `jq` で確認します。"
     ],
-    codeTitle: "Suricata 最小カスタムルールとオフライン pcap 検査",
-    code: "# ルール例: HTTPペイロードに \"test-alert\" が含まれたら検知\nalert http any any -> any any (msg:\"Test HTTP Pattern\"; content:\"test-alert\"; sid:1000001; rev:1;)\n\n# 保存済み pcap をオフライン解析してログ出力\nsuricata -r /tmp/lab.pcap -S ./local.rules -l ./logs/",
+    codeTitle: "Suricata オフライン pcap 検査 & jq アラート確認",
+    code: "# ルール例: HTTPペイロードに \"test-alert\" が含まれたら検知\nalert http any any -> any any (msg:\"Test HTTP Pattern\"; content:\"test-alert\"; sid:1000001; rev:1;)\n\n# 保存済み pcap をオフライン解析し、jq でアラート件数を集計\nsuricata -r /tmp/lab.pcap -S ./local.rules -l ./logs/\njq -r 'select(.event_type==\"alert\") | .alert.signature' ./logs/eve.json | sort | uniq -c",
     pitfalls: [
       "カスタムルールの `sid`（シグネチャID）が既存ルールと重複すると起動エラーになります。自作ルールには `1000000` 番台以上を使うのが慣例です。"
     ]
@@ -371,10 +372,11 @@ const LEARNING_GUIDES = {
     steps: [
       "Sigma ルールの基本構造（`logsource`, `detection`, `condition`, `level`）を確認します。",
       "Linux の `auditd` や `auth.log`（例: 不審な `curl | bash` 実行や `/etc/shadow` 参照）を検知する YAML ルールを 1 つ自作します。",
+      "Python 仮想環境で `sigma-cli` を導入し、`sigma check` で構文検証、`sigma convert` で対象 SIEM クエリへの変換を CLI でテストします。",
       "ローカル LLM 等に「この Linux 攻撃コマンドを検知する Sigma ルール案を生成して」とプロンプトを投げ、人間が誤検知（False Positive）観点をレビューする演習を行います。"
     ],
-    codeTitle: "Linux 向け Sigma ルール構造の例",
-    code: "title: Suspicious Curl Pipe to Shell\nlogsource:\n  product: linux\n  category: process_creation\ndetection:\n  selection:\n    Image|endswith: '/curl'\n    CommandLine|contains: '| bash'\n  condition: selection\nlevel: high",
+    codeTitle: "Linux 向け Sigma ルール例 & sigma-cli 検証コマンド",
+    code: "# 1. ルール例 (rule.yml)\ntitle: Suspicious Curl Pipe to Shell\nlogsource:\n  product: linux\n  category: process_creation\ndetection:\n  selection:\n    Image|endswith: '/curl'\n    CommandLine|contains: '| bash'\n  condition: selection\nlevel: high\n\n# 2. sigma-cli での構文検証 (サーバー不要)\npip install sigma-cli\nsigma check ./rule.yml",
     pitfalls: [
       "AI に検知ルールを生成させると構文ミスや過剰検知（ノイズだらけのルール）が混ざりやすいため、`sigma-cli` 等での構文検証と実ログでのテストが不可欠です。"
     ]
@@ -417,5 +419,7 @@ const SECURITY_GLOSSARY = [
   { id: "g-atlas", term: "MITRE ATLAS", tag: "Phase 7 / AI Red", desc: "MITRE ATT&CK の AI システム版。AI モデルの抽出・回避・汚染・プロンプト注入の戦術を体系化したフレームワーク。" },
   { id: "g-garak", term: "NVIDIA Garak", tag: "Phase 7 / AI Red", desc: "LLM に対してジェイルブレイクやエンコーディング難読化などの耐性を自動テストする脆弱性スキャナー。" },
   { id: "g-sigma", term: "Sigma ルール", tag: "Phase 8 / AI Blue", desc: "SIEM 製品に依存しない共通 YAML 形式で攻撃検知ロジックを記述する標準仕様。" },
+  { id: "g-sigmacli", term: "sigma-cli", tag: "Phase 8 / CLI SIEM", desc: "重い SIEM サーバーを立てずにローカルで Sigma YAML ルールの構文チェックやクエリ変換を行える CLI ツール。" },
+  { id: "g-siemjq", term: "SIEM & jq ログ解析", tag: "Phase 5 / CLI SIEM", desc: "Suricata の `eve.json` や `journalctl -o json` を `jq` で抽出・集計し、軽量 CLI でログ監視の本質を学ぶ手法。" },
   { id: "g-llmguard", term: "LLM Guard (Guardrails)", tag: "Phase 8 / AI Blue", desc: "LLM の入出力の前後に挟み、プロンプト注入検知・機密情報（Secrets/PII）マスキングを行う防御ライブラリ。" }
 ];
