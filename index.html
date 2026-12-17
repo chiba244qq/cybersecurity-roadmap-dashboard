@@ -225,17 +225,20 @@
             <p class="text-xs text-[var(--muted-foreground)]">Ch.1〜8 が1つのストーリーで繋がっています。右側のボタンからクラウド Linux（GitHub Codespaces）を開き、各章のコマンドをそのまま実演して学べます。</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <a href="https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=chiba244qq/cybersecurity-roadmap-dashboard" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
-              ☁️ GitHub Codespaces で実演環境を起動 ↗
+            <a href="https://shell.cloud.google.com/?cloudshell_git_repo=https://github.com/chiba244qq/cybersecurity-roadmap-dashboard.git&cloudshell_tutorial=lab/CLOUDSHELL.md" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+              🖥️ Google Cloud Shell で開く ↗
+            </a>
+            <a href="https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=chiba244qq/cybersecurity-roadmap-dashboard" target="_blank" rel="noopener noreferrer" class="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--primary)] hover:border-[var(--primary)] transition">
+              ☁️ Codespaces ↗
             </a>
             <button id="copyLocalDockerBtn" type="button" class="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer" title="ローカルDocker起動コマンドをコピー">
-              🐳 ローカルDocker起動コマンドコピー
+              🐳 ローカルDocker
             </button>
           </div>
         </div>
 
         <div class="text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-3 py-2">
-          💡 <strong>実演のポイント:</strong> Codespaces を起動すると <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">.devcontainer/</code> 設定により Ubuntu + <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">tcpdump / jq / suricata / trivy / sigma-cli / Docker</code> と <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">./lab/samples/</code> が自動準備されます（無料枠節約のため、作業終了時は Codespaces を Stop してください）。
+          💡 <strong>実演のポイント:</strong> 「🖥️ Google Cloud Shell で開く」を押すと、リポジトリと <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">./lab/samples/</code> を自動クローンした純粋な Debian Linux ターミナルがブラウザで開きます（無料・5GB永続。外部へのスキャンは禁止のためローカル演習のみ実行してください）。
         </div>
 
         <!-- Chapter Tabs -->
