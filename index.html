@@ -231,6 +231,9 @@
             <a href="https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=chiba244qq/cybersecurity-roadmap-dashboard" target="_blank" rel="noopener noreferrer" class="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--primary)] hover:border-[var(--primary)] transition">
               ☁️ Codespaces ↗
             </a>
+            <button id="toggleInlineTermBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--content)] text-[var(--primary)] hover:opacity-90 cursor-pointer">
+              💻 画面内ミニLinux (v86)
+            </button>
             <button id="copyLocalDockerBtn" type="button" class="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer" title="ローカルDocker起動コマンドをコピー">
               🐳 ローカルDocker
             </button>
@@ -238,14 +241,29 @@
         </div>
 
         <div class="text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-3 py-2">
-          💡 <strong>実演のポイント:</strong> 「🖥️ Google Cloud Shell で開く」を押すと、リポジトリと <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">./lab/samples/</code> を自動クローンした純粋な Debian Linux ターミナルがブラウザで開きます（無料・5GB永続。外部へのスキャンは禁止のためローカル演習のみ実行してください）。
+          💡 <strong>実演のポイント:</strong> 「🖥️ Google Cloud Shell で開く」を押すと、リポジトリと <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">./lab/samples/</code> を自動クローンした純粋な Debian Linux ターミナルがブラウザで開きます。手元のブラウザだけで基礎コマンド（Ch.2等）を試したい場合は「💻 画面内ミニLinux (v86)」を同じ画面内に開けます。
         </div>
 
         <!-- Chapter Tabs -->
         <div id="textbookChapterTabs" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1"></div>
 
-        <!-- Active Chapter Content -->
-        <div id="textbookContentBox" class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-4 sm:p-5 space-y-4"></div>
+        <!-- Split Layout: Textbook (Left) + Optional Inline v86 Terminal (Right) -->
+        <div id="textbookSplitLayout" class="grid grid-cols-1 gap-4">
+          <div id="textbookContentBox" class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-4 sm:p-5 space-y-4"></div>
+          <div id="inlineTerminalPane" class="hidden bg-[var(--content)] border border-[var(--border)] rounded-xl overflow-hidden flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--card)] text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-semibold text-[var(--primary)]">💻 v86 Alpine Linux (ブラウザ内VM)</span>
+                <span class="text-[var(--muted-foreground)] hidden sm:inline">※ 基礎コマンド練習用（Docker/外部通信不可）</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <a href="https://copy.sh/v86/?profile=alpine" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--primary)]">別タブ ↗</a>
+                <button id="closeInlineTermBtn" type="button" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer">閉じる</button>
+              </div>
+            </div>
+            <div id="inlineTerminalFrameWrap" class="w-full h-[460px] lg:h-[540px] bg-black"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1844,6 +1862,35 @@
         renderAll();
       });
     }
+
+    let inlineTermOpen = false;
+
+    function toggleInlineTerminal(forceState) {
+      inlineTermOpen = (typeof forceState === "boolean") ? forceState : !inlineTermOpen;
+      const layout = document.getElementById("textbookSplitLayout");
+      const pane = document.getElementById("inlineTerminalPane");
+      const wrap = document.getElementById("inlineTerminalFrameWrap");
+      const btn = document.getElementById("toggleInlineTermBtn");
+
+      if (inlineTermOpen) {
+        layout.className = "grid grid-cols-1 lg:grid-cols-2 gap-4 items-start";
+        pane.classList.remove("hidden");
+        pane.classList.add("flex");
+        wrap.innerHTML = `<iframe src="https://copy.sh/v86/?profile=alpine" title="v86 Alpine Linux Terminal" class="w-full h-full border-0" allow="fullscreen"></iframe>`;
+        btn.className = "px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer";
+        btn.textContent = "💻 ミニLinuxを閉じる";
+      } else {
+        layout.className = "grid grid-cols-1 gap-4";
+        pane.classList.add("hidden");
+        pane.classList.remove("flex");
+        wrap.innerHTML = "";
+        btn.className = "px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--content)] text-[var(--primary)] hover:opacity-90 cursor-pointer";
+        btn.textContent = "💻 画面内ミニLinux (v86)";
+      }
+    }
+
+    document.getElementById("toggleInlineTermBtn").addEventListener("click", () => toggleInlineTerminal());
+    document.getElementById("closeInlineTermBtn").addEventListener("click", () => toggleInlineTerminal(false));
 
     document.getElementById("copyLocalDockerBtn").addEventListener("click", async () => {
       const cmd = "cd lab && docker compose up -d && docker compose exec linux-lab bash";
