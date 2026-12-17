@@ -1,0 +1,75 @@
+// Ch.1〜8が一本のストーリーで繋がるオリジナル日本語統合教材（Codespaces / Linux実演連動）
+const ORIGINAL_TEXTBOOK = [
+  {
+    chapter: 1,
+    title: "通信の可視化：ターゲットの表と裏を覗く",
+    why: "すべての攻撃も防御も「ネットワークパケット」から始まります。アプリが裏で誰と何を話しているかを見えるようにすることが最初のステップです。",
+    story: "私たちはローカル環境（Codespaces / Docker）上に模擬ターゲットとなる Web サービスを動かします。まずは攻撃を仕掛ける前に、正常な HTTP 通信と TLS 通信のヘッダ・ポート状態を Linux CLI で観察し、「平文で送られたリクエストがどう見えるか」を体感します。",
+    commands: "# 1. Codespaces 内で待ち受けポートを確認\nss -tulpn\n\n# 2. ループバック通信を20パケットだけ採取して確認\nsudo tcpdump -ni lo -c 20 -w /tmp/ch1.pcap &\ncurl -vI https://example.com\n\n# 3. 採取したパケットの簡易確認\nsudo tcpdump -r /tmp/ch1.pcap -n | head -n 10",
+    next: "通信の経路が見えたら、次は「その通信を受け取る Linux サーバーの中身（権限とログ）」を調査する Ch.2 へ進みます。",
+    guideId: "tcpdump"
+  },
+  {
+    chapter: 2,
+    title: "サーバー内部の監査：Linux権限とログの読み方",
+    why: "Ch.1 で通信を見たら、次は通信を受け止める OS 側の構造（誰が何を実行できるか・誰が侵入を試みたか）をテキスト処理で素早く把握する力が必要です。",
+    story: "サンプルの認証ログ `lab/samples/auth.log` には、外部 IP（203.0.113.45 等）からの SSH ブルートフォース攻撃の痕跡が記録されています。Bash のパイプ処理で攻撃元 IP を特定し、同時にサーバー内の特殊権限（SUID）を監査します。",
+    commands: "# 1. サンプル認証ログから失敗回数が多いIPトップ5を抽出\ngrep \"Failed password\" ./lab/samples/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -nr\n\n# 2. システム内の SUID バイナリを監査\nfind /usr/bin -perm -4000 -type f 2>/dev/null",
+    next: "OS の足元を固めたら、いよいよ Ch.1 で観察した「HTTP 通信の隙」を突く Web 脆弱性検証（Ch.3）へ進みます。",
+    guideId: "bandit"
+  },
+  {
+    chapter: 3,
+    title: "Web 攻撃の再現：HTTP の隙が引き起こす被害",
+    why: "Ch.1 で見た HTTP リクエストや Cookie は、入力検証や認可チェックを誤るとそのまま攻撃経路になります。",
+    story: "Codespaces（Docker-in-Docker）で OWASP Juice Shop を `127.0.0.1:3000` 限定で起動し、ログイン画面や検索パラメータに入力を与えて SQL インジェクションや XSS の挙動を再現します。「クライアント側の制限だけでは防げない理由」を自分の目で確認します。",
+    commands: "# 1. ローカル限定で Juice Shop を起動 (Codespacesなら自動でポート転送されます)\ndocker run --rm -d --name juice -p 127.0.0.1:3000:3000 bkimminich/juice-shop\n\n# 2. 起動確認 (HTTP 200 が返るまで数秒待機)\ncurl -sI http://127.0.0.1:3000 | head -n 5\n\n# 演習終了後の停止:\n# docker stop juice",
+    next: "Web アプリの脆弱性を突いてシェルを取られた後、「コンテナや Linux 権限の壁」がどう効くかを検証する Ch.4 へ進みます。",
+    guideId: "juiceshop"
+  },
+  {
+    chapter: 4,
+    title: "侵入後の境界線：Linux 権限昇格とコンテナ分離",
+    why: "Web アプリが突破されても、OS やコンテナが最小権限で分離されていれば被害を封じ込められます。逆に設定が甘いとホスト全体が危険に晒されます。",
+    story: "Ch.2 で見つけた SUID や `sudo -l` の設定ミスが、どのように特権奪取に繋がるかを GTFOBins で確認します。さらに Docker の `--cap-drop=ALL` や `--read-only` を使い、侵入されても何も書き換えられないコンテナ境界を作ります。",
+    commands: "# 1. 通常コンテナ（デフォルトroot）と最小権限コンテナの違いを比較\ndocker run --rm alpine:latest id\n\n# 2. ケーパビリティ全剥奪・読み取り専用・非rootでの安全な実行\ndocker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 alpine:latest id",
+    next: "ここまでの Ch.1〜4 が「攻撃と境界の理解」です。Ch.5 からは一転して「これらの痕跡を検知して止める防御側（Blue Team）」に回ります。",
+    guideId: "docker_sec"
+  },
+  {
+    chapter: 5,
+    title: "防御と CLI SIEM：攻撃の痕跡を jq と Suricata で暴く",
+    why: "Ch.1〜4 で起きた通信・ログイン失敗・SQLi/XSS 試行は、必ずログやパケットに痕跡を残します。重い SIEM なしでも CLI だけで即座に検知できる力を身につけます。",
+    story: "サンプルの Suricata 検知ログ `lab/samples/sample_eve.json` を擬似 SIEM データに見立て、`jq` でアラートを抽出・集計します。さらに Ch.1 の `.pcap` に `lab/samples/local.rules` を当ててオフライン IDS 検査を実行します。",
+    commands: "# 1. jq で擬似SIEMログ (sample_eve.json) からアラートだけ抽出\njq -r 'select(.event_type==\"alert\") | [.timestamp, .src_ip, .alert.signature] | @tsv' ./lab/samples/sample_eve.json\n\n# 2. Suricata ルールの構文確認・オフライン検査 (Ch.1のpcapがある場合)\nmkdir -p /tmp/suri_logs\nsuricata -T -S ./lab/samples/local.rules || true",
+    next: "事後検知だけでなく、「そもそも Ch.3〜4 の脆弱なイメージや設定を本番に出さない」仕組みを作る Ch.6（DevSecOps）へ進みます。",
+    guideId: "wazuh"
+  },
+  {
+    chapter: 6,
+    title: "未然防止の自動化：Trivy による脆弱性と設定ミス検査",
+    why: "運用中の監視（Ch.5）だけでは人的コストが増大します。コードやコンテナをビルドする段階で自動検査（Shift Left）する設計が不可欠です。",
+    story: "自分のワークスペースと Docker イメージに対して Aqua Trivy を実行し、既知の CVE や Dockerfile の設定ミス、誤って混入したシークレットを自動検出します。これで従来の Web/Linux インフラの攻防が一通り繋がります。",
+    commands: "# 1. 軽量イメージの脆弱性をスキャン\ntrivy image --severity HIGH,CRITICAL alpine:latest\n\n# 2. カレントリポジトリ内の設定ミスとシークレット混入を検査\ntrivy fs --scanners misconfig,secret .",
+    next: "インフラと Web の攻防を繋いだら、最後の総仕上げとして「現代のシステムに AI（LLM/エージェント）を組み込んだ場合の新規リスクと防御」を扱う Ch.7〜8 へ進みます。",
+    guideId: "trivy"
+  },
+  {
+    chapter: 7,
+    title: "AI Red Team：自然言語が攻撃経路になる世界",
+    why: "従来の SQLi（Ch.3）は「SQL 構文」への注入でしたが、LLM アプリでは「自然言語」そのものが指示とデータの境界を壊します。",
+    story: "私たちが守ってきたシステムに LLM エージェント（Ch.1〜6 のツールを操作できる AI）を追加した場面を想像してください。プロンプトインジェクションでエージェントの権限（Excessive Agency）を悪用する手口を、OWASP LLM Top 10 と Garak で検証します。",
+    commands: "# 1. Garak の導入確認（ローカル Ollama がある場合のテスト例）\n# pip install -U garak\n# garak --model_type ollama --model_name llama3.2 --probes encoding\n\n# まずはブラウザで Lakera Gandalf (Theme 7ガイド) に挑戦して多層防御の突破を体感しましょう",
+    next: "AI への攻撃手法を体感したら、最終章 Ch.8 で「AI を使って Blue Team の検知を強化し、同時に AI 自体を Guardrails で守る」構成を完成させます。",
+    guideId: "owasp_llm"
+  },
+  {
+    chapter: 8,
+    title: "AI Blue Team：Sigma 検知と Guardrails 多層防御",
+    why: "AI を攻め（Ch.7）に使うだけでなく、守りの自動化（Sigma ルール生成）と、AI システム自体の防御（入力スキャン＋最小権限）を両立させてコースを完結させます。",
+    story: "サンプルの Linux 検知ルール `lab/samples/sigma_curl_bash.yml` を `sigma-cli` で検証し、AI が生成した検知ルールの妥当性を人間がレビューする流れを実践します。さらに Ch.4 で学んだ最小権限コンテナの思想を AI エージェントにも適用します。",
+    commands: "# 1. sigma-cli でサンプル検知ルール (sigma_curl_bash.yml) の構文を検証\nsigma check ./lab/samples/sigma_curl_bash.yml\n\n# 2. もし変換ターゲットプラグインがあればクエリ変換も可能\nsigma list targets | head -n 15",
+    next: "全 8 章の一貫ストーリーは完了です！日々の反復キューとフラッシュカードを使って、定着するまで何度も手を動かしてみてください。",
+    guideId: "sigmahq"
+  }
+];

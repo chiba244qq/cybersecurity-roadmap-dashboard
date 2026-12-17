@@ -1,0 +1,22 @@
+services:
+  linux-lab:
+    build:
+      context: ../.devcontainer
+      dockerfile: Dockerfile
+    container_name: cybersec-linux-lab
+    tty: true
+    stdin_open: true
+    volumes:
+      - ../lab:/lab
+    working_dir: /lab
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: cybersec-juice-shop
+    ports:
+      - "127.0.0.1:3000:3000"
+    profiles:
+      - web

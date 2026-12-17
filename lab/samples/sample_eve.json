@@ -1,0 +1,4 @@
+{"timestamp":"2026-12-16T09:20:01.123456+0000","event_type":"alert","src_ip":"203.0.113.45","dest_ip":"127.0.0.1","dest_port":3000,"proto":"TCP","alert":{"signature_id":1000001,"rev":1,"signature":"ET LAB Suspicious SQLi Probe","severity":1}}
+{"timestamp":"2026-12-16T09:20:05.456789+0000","event_type":"http","src_ip":"192.0.2.10","dest_ip":"127.0.0.1","dest_port":3000,"http":{"hostname":"localhost","url":"/rest/products/search","http_method":"GET","status":200}}
+{"timestamp":"2026-12-16T09:20:10.789012+0000","event_type":"alert","src_ip":"198.51.100.77","dest_ip":"127.0.0.1","dest_port":3000,"proto":"TCP","alert":{"signature_id":1000002,"rev":1,"signature":"ET LAB Suspicious XSS Payload","severity":2}}
+{"timestamp":"2026-12-16T09:20:15.111222+0000","event_type":"alert","src_ip":"203.0.113.45","dest_ip":"127.0.0.1","dest_port":22,"proto":"TCP","alert":{"signature_id":1000003,"rev":1,"signature":"ET LAB SSH Brute Force Attempt","severity":1}}

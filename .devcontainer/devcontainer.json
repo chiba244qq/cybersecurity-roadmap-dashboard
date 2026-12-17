@@ -1,0 +1,26 @@
+{
+  "name": "Cyber Security Linux Lab",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "redhat.vscode-yaml"
+      ]
+    }
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "OWASP Juice Shop (Local Lab)",
+      "visibility": "private"
+    }
+  },
+  "postCreateCommand": "echo 'Linux Security Lab Ready! Samples are in ./lab/samples/'",
+  "remoteUser": "secuser"
+}

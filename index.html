@@ -198,6 +198,9 @@
         <button data-view="all" class="view-btn px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
           すべてまとめて表示
         </button>
+        <button data-view="textbook" class="view-btn px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
+          📘 統合テキスト (Ch.1〜8)
+        </button>
         <button data-view="roadmap" class="view-btn px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
           ロードマップのみ
         </button>
@@ -212,6 +215,36 @@
         <input id="searchInput" type="search" placeholder="キーワード検索 (例: Linux, Docker, XSS)" class="w-full px-3 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
       </div>
     </nav>
+
+    <!-- Section 0: Original Connected Textbook & Codespaces Lab -->
+    <section id="sec-textbook" class="space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--card-border)]">
+          <div class="space-y-1">
+            <h2 class="text-lg font-bold">📘 オリジナル統合テキスト &amp; ブラウザ Linux 実演ラボ</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Ch.1〜8 が1つのストーリーで繋がっています。右側のボタンからクラウド Linux（GitHub Codespaces）を開き、各章のコマンドをそのまま実演して学べます。</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=chiba244qq/cybersecurity-roadmap-dashboard" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+              ☁️ GitHub Codespaces で実演環境を起動 ↗
+            </a>
+            <button id="copyLocalDockerBtn" type="button" class="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer" title="ローカルDocker起動コマンドをコピー">
+              🐳 ローカルDocker起動コマンドコピー
+            </button>
+          </div>
+        </div>
+
+        <div class="text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-3 py-2">
+          💡 <strong>実演のポイント:</strong> Codespaces を起動すると <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">.devcontainer/</code> 設定により Ubuntu + <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">tcpdump / jq / suricata / trivy / sigma-cli / Docker</code> と <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">./lab/samples/</code> が自動準備されます（無料枠節約のため、作業終了時は Codespaces を Stop してください）。
+        </div>
+
+        <!-- Chapter Tabs -->
+        <div id="textbookChapterTabs" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1"></div>
+
+        <!-- Active Chapter Content -->
+        <div id="textbookContentBox" class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-4 sm:p-5 space-y-4"></div>
+      </div>
+    </section>
 
     <!-- Section 1: 6-Month Roadmap & Tasks -->
     <section id="sec-roadmap" class="space-y-4">
@@ -360,6 +393,7 @@
   </div>
 
   <script src="./guides.js"></script>
+  <script src="./textbook.js"></script>
   <script>
     const ROADMAP_DATA = [
       {
@@ -575,11 +609,12 @@
             practiceLogs: parsed.practiceLogs || {},
             dailyActivity: parsed.dailyActivity || {},
             vocabProgress: parsed.vocabProgress || {},
-            customTerms: parsed.customTerms || []
+            customTerms: parsed.customTerms || [],
+            textbookDone: parsed.textbookDone || {}
           };
         }
       } catch (e) {}
-      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [] };
+      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [], textbookDone: {} };
     }
 
     function saveState() {
@@ -1430,10 +1465,12 @@
     });
 
     function updateSectionsVisibility() {
+      const secTextbook = document.getElementById("sec-textbook");
       const secRoadmap = document.getElementById("sec-roadmap");
       const secResources = document.getElementById("sec-resources");
       const secPhilosophy = document.getElementById("sec-philosophy");
 
+      if (secTextbook) secTextbook.classList.toggle("hidden", currentView !== "all" && currentView !== "textbook");
       secRoadmap.classList.toggle("hidden", currentView !== "all" && currentView !== "roadmap");
       secResources.classList.toggle("hidden", currentView !== "all" && currentView !== "resources");
       secPhilosophy.classList.toggle("hidden", currentView !== "all" && currentView !== "philosophy");
@@ -1709,11 +1746,118 @@
       if (e.key === "Enter") lookupTermWithAI(e.target.value);
     });
 
+    let activeTextbookChapter = 1;
+
+    function renderTextbook() {
+      const tabsEl = document.getElementById("textbookChapterTabs");
+      const boxEl = document.getElementById("textbookContentBox");
+      if (!tabsEl || !boxEl || typeof ORIGINAL_TEXTBOOK === "undefined") return;
+
+      const doneMap = state.textbookDone || {};
+      tabsEl.innerHTML = ORIGINAL_TEXTBOOK.map(ch => {
+        const isActive = ch.chapter === activeTextbookChapter;
+        const isDone = !!doneMap[ch.chapter];
+        const cls = isActive
+          ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
+          : (isDone ? "bg-[var(--card)] border-[var(--success)] text-[var(--success)]" : "bg-[var(--content)] border-[var(--border)] text-[var(--foreground)]");
+        return `<button type="button" data-tb-ch="${ch.chapter}" class="px-3 py-1.5 text-xs font-semibold rounded-lg border ${cls} cursor-pointer shrink-0">${isDone ? "✓ " : ""}Ch.${ch.chapter}</button>`;
+      }).join("");
+
+      tabsEl.querySelectorAll("button[data-tb-ch]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeTextbookChapter = Number(btn.getAttribute("data-tb-ch"));
+          renderTextbook();
+        });
+      });
+
+      const ch = ORIGINAL_TEXTBOOK.find(c => c.chapter === activeTextbookChapter) || ORIGINAL_TEXTBOOK[0];
+      const isDone = !!doneMap[ch.chapter];
+
+      boxEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 text-xs font-bold rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Chapter ${ch.chapter} / 8</span>
+            <h3 class="text-base font-bold">${escapeHtml(ch.title)}</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            ${ch.guideId ? `<button id="tbOpenGuideBtn" type="button" class="px-2.5 py-1 text-xs rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--primary)] hover:border-[var(--primary)] cursor-pointer">📖 関連公式ガイドを開く</button>` : ""}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs sm:text-sm leading-relaxed">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+            <div class="text-xs font-semibold text-[var(--primary)]">1. 前の章との繋がり・なぜ学ぶのか</div>
+            <p class="text-xs text-[var(--muted-foreground)]">${escapeHtml(ch.why)}</p>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+            <div class="text-xs font-semibold text-[var(--primary)]">2. シナリオ解説</div>
+            <p class="text-xs text-[var(--muted-foreground)]">${escapeHtml(ch.story)}</p>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[var(--muted-foreground)]">3. Codespaces / Linux 実演コマンド</span>
+            <button id="tbCopyCmdBtn" type="button" class="px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--card)] hover:opacity-80 cursor-pointer">コマンドをコピー</button>
+          </div>
+          <pre class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 overflow-x-auto text-xs font-mono leading-relaxed"><code>${escapeHtml(ch.commands)}</code></pre>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">
+            <strong class="text-[var(--foreground)]">次の章へ:</strong> ${escapeHtml(ch.next)}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="tbDoneNextBtn" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg ${isDone ? "bg-[var(--success)]" : "bg-[var(--primary)]"} text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+              ${isDone ? "✓ 実演済み（次の章へ →）" : "この章を実演完了して次へ →"}
+            </button>
+          </div>
+        </div>
+      `;
+
+      const copyCmdBtn = document.getElementById("tbCopyCmdBtn");
+      if (copyCmdBtn) {
+        copyCmdBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(ch.commands);
+            copyCmdBtn.textContent = "コピー済み";
+            setTimeout(() => { copyCmdBtn.textContent = "コマンドをコピー"; }, 1500);
+          } catch (e) {}
+        });
+      }
+
+      const openGuideBtn = document.getElementById("tbOpenGuideBtn");
+      if (openGuideBtn && ch.guideId) {
+        openGuideBtn.addEventListener("click", () => openGuideModal(ch.guideId));
+      }
+
+      document.getElementById("tbDoneNextBtn").addEventListener("click", () => {
+        if (!state.textbookDone) state.textbookDone = {};
+        state.textbookDone[ch.chapter] = true;
+        const today = getTodayStr();
+        state.dailyActivity[today] = (state.dailyActivity[today] || 0) + 1;
+        saveState();
+        if (activeTextbookChapter < ORIGINAL_TEXTBOOK.length) activeTextbookChapter++;
+        renderAll();
+      });
+    }
+
+    document.getElementById("copyLocalDockerBtn").addEventListener("click", async () => {
+      const cmd = "cd lab && docker compose up -d && docker compose exec linux-lab bash";
+      try {
+        await navigator.clipboard.writeText(cmd);
+        const btn = document.getElementById("copyLocalDockerBtn");
+        btn.textContent = "✓ コピー済み (cd lab && docker compose ...)";
+        setTimeout(() => { btn.textContent = "🐳 ローカルDocker起動コマンドコピー"; }, 2000);
+      } catch (e) {}
+    });
+
     function renderAll() {
       renderKPIs();
       renderSkills();
       renderReviewPanel();
       renderFlashcards();
+      renderTextbook();
       renderRoadmap();
       renderHardware();
       renderResources();
