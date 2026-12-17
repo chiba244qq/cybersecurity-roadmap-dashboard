@@ -232,34 +232,39 @@
               ☁️ Codespaces ↗
             </a>
             <button id="toggleInlineTermBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--content)] text-[var(--primary)] hover:opacity-90 cursor-pointer">
-              💻 画面内ミニLinux (v86)
+              💻 画面内ターミナル
             </button>
-            <button id="copyLocalDockerBtn" type="button" class="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer" title="ローカルDocker起動コマンドをコピー">
+            <button id="copyLocalDockerBtn" type="button" class="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer" title="ローカルDocker (ttyd) 起動コマンドをコピー">
               🐳 ローカルDocker
             </button>
           </div>
         </div>
 
         <div class="text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg px-3 py-2">
-          💡 <strong>実演のポイント:</strong> 「🖥️ Google Cloud Shell で開く」を押すと、リポジトリと <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">./lab/samples/</code> を自動クローンした純粋な Debian Linux ターミナルがブラウザで開きます。手元のブラウザだけで基礎コマンド（Ch.2等）を試したい場合は「💻 画面内ミニLinux (v86)」を同じ画面内に開けます。
+          💡 <strong>実演のポイント:</strong> Cloud Shell（別タブ）または手元 Mac で <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">cd lab && docker compose up -d</code> を実行し、「💻 画面内ターミナル」から <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">http://127.0.0.1:7681</code> へ接続すると、同じ画面内で <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">tcpdump / ss / curl / trivy / sigma-cli</code> を実演できます。
         </div>
 
         <!-- Chapter Tabs -->
         <div id="textbookChapterTabs" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1"></div>
 
-        <!-- Split Layout: Textbook (Left) + Optional Inline v86 Terminal (Right) -->
+        <!-- Split Layout: Textbook (Left) + Inline Terminal (Right) -->
         <div id="textbookSplitLayout" class="grid grid-cols-1 gap-4">
           <div id="textbookContentBox" class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-4 sm:p-5 space-y-4"></div>
           <div id="inlineTerminalPane" class="hidden bg-[var(--content)] border border-[var(--border)] rounded-xl overflow-hidden flex-col">
             <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--card)] text-xs">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="font-semibold text-[var(--primary)]">💻 v86 Buildroot Linux (ブラウザ内VM)</span>
-                <span class="text-[var(--muted-foreground)] hidden sm:inline">※ 基礎コマンド練習用（Docker/外部通信不可）</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-term-mode="ttyd" class="term-mode-btn px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">🐳 Docker (ttyd)</button>
+                <button type="button" data-term-mode="v86" class="term-mode-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] cursor-pointer">💻 単体VM (v86)</button>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <a href="https://copy.sh/v86/?profile=buildroot" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--primary)]">別タブ ↗</a>
+                <a id="inlineTermExtLink" href="http://127.0.0.1:7681" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--primary)]">別タブ ↗</a>
                 <button id="closeInlineTermBtn" type="button" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer">閉じる</button>
               </div>
+            </div>
+            <div id="ttydConnectBar" class="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-[var(--border)] bg-[var(--content)] text-xs">
+              <input id="ttydUrlInput" type="url" value="http://127.0.0.1:7681" class="flex-1 min-w-[180px] px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs" />
+              <button id="ttydConnectBtn" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">接続 / 再読込</button>
+              <span class="w-full text-[var(--muted-foreground)]">※ 事前に Mac で <code class="px-1 rounded bg-[var(--card)] border border-[var(--border)] font-mono">cd lab && docker compose up -d</code> を実行してください（ブラウザ設定により https からの http 接続が制限される場合は「別タブ ↗」をご利用ください）。</span>
             </div>
             <div id="inlineTerminalFrameWrap" class="w-full h-[460px] lg:h-[540px] bg-black"></div>
           </div>
@@ -1864,6 +1869,32 @@
     }
 
     let inlineTermOpen = false;
+    let inlineTermMode = "ttyd";
+
+    function loadInlineTermFrame() {
+      const wrap = document.getElementById("inlineTerminalFrameWrap");
+      const extLink = document.getElementById("inlineTermExtLink");
+      const bar = document.getElementById("ttydConnectBar");
+
+      document.querySelectorAll(".term-mode-btn").forEach(b => {
+        const active = b.getAttribute("data-term-mode") === inlineTermMode;
+        b.className = active
+          ? "term-mode-btn px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer"
+          : "term-mode-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] cursor-pointer";
+      });
+
+      if (inlineTermMode === "ttyd") {
+        bar.classList.remove("hidden");
+        const url = document.getElementById("ttydUrlInput").value.trim() || "http://127.0.0.1:7681";
+        extLink.href = url;
+        wrap.innerHTML = `<iframe src="${escapeHtml(url)}" title="Local Docker ttyd Terminal" class="w-full h-full border-0" allow="fullscreen; clipboard-read; clipboard-write"></iframe>`;
+      } else {
+        bar.classList.add("hidden");
+        const url = "https://copy.sh/v86/?profile=buildroot";
+        extLink.href = url;
+        wrap.innerHTML = `<iframe src="${url}" title="v86 Buildroot Linux Terminal" class="w-full h-full border-0" allow="fullscreen"></iframe>`;
+      }
+    }
 
     function toggleInlineTerminal(forceState) {
       inlineTermOpen = (typeof forceState === "boolean") ? forceState : !inlineTermOpen;
@@ -1876,24 +1907,35 @@
         layout.className = "grid grid-cols-1 lg:grid-cols-2 gap-4 items-start";
         pane.classList.remove("hidden");
         pane.classList.add("flex");
-        wrap.innerHTML = `<iframe src="https://copy.sh/v86/?profile=buildroot" title="v86 Buildroot Linux Terminal" class="w-full h-full border-0" allow="fullscreen"></iframe>`;
+        loadInlineTermFrame();
         btn.className = "px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer";
-        btn.textContent = "💻 ミニLinuxを閉じる";
+        btn.textContent = "💻 ターミナルを閉じる";
       } else {
         layout.className = "grid grid-cols-1 gap-4";
         pane.classList.add("hidden");
         pane.classList.remove("flex");
         wrap.innerHTML = "";
         btn.className = "px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--content)] text-[var(--primary)] hover:opacity-90 cursor-pointer";
-        btn.textContent = "💻 画面内ミニLinux (v86)";
+        btn.textContent = "💻 画面内ターミナル";
       }
     }
+
+    document.querySelectorAll(".term-mode-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        inlineTermMode = b.getAttribute("data-term-mode");
+        if (inlineTermOpen) loadInlineTermFrame();
+      });
+    });
+
+    document.getElementById("ttydConnectBtn").addEventListener("click", () => {
+      if (inlineTermOpen && inlineTermMode === "ttyd") loadInlineTermFrame();
+    });
 
     document.getElementById("toggleInlineTermBtn").addEventListener("click", () => toggleInlineTerminal());
     document.getElementById("closeInlineTermBtn").addEventListener("click", () => toggleInlineTerminal(false));
 
     document.getElementById("copyLocalDockerBtn").addEventListener("click", async () => {
-      const cmd = "cd lab && docker compose up -d && docker compose exec linux-lab bash";
+      const cmd = "cd lab && docker compose up -d";
       try {
         await navigator.clipboard.writeText(cmd);
         const btn = document.getElementById("copyLocalDockerBtn");

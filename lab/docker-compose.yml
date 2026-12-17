@@ -9,6 +9,9 @@ services:
     volumes:
       - ../lab:/lab
     working_dir: /lab
+    ports:
+      - "127.0.0.1:7681:7681"
+    command: ttyd -W -p 7681 bash
     cap_add:
       - NET_RAW
       - NET_ADMIN
