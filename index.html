@@ -636,11 +636,12 @@
             dailyActivity: parsed.dailyActivity || {},
             vocabProgress: parsed.vocabProgress || {},
             customTerms: parsed.customTerms || [],
-            textbookDone: parsed.textbookDone || {}
+            textbookDone: parsed.textbookDone || {},
+            puzzlesSolved: parsed.puzzlesSolved || {}
           };
         }
       } catch (e) {}
-      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [], textbookDone: {} };
+      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [], textbookDone: {}, puzzlesSolved: {} };
     }
 
     function saveState() {
@@ -1780,14 +1781,17 @@
       if (!tabsEl || !boxEl || typeof ORIGINAL_TEXTBOOK === "undefined") return;
 
       const doneMap = state.textbookDone || {};
+      const solvedMap = state.puzzlesSolved || {};
+      const solvedCount = ORIGINAL_TEXTBOOK.filter(c => !!solvedMap[c.chapter]).length;
       tabsEl.innerHTML = ORIGINAL_TEXTBOOK.map(ch => {
         const isActive = ch.chapter === activeTextbookChapter;
         const isDone = !!doneMap[ch.chapter];
+        const isSolved = !!solvedMap[ch.chapter];
         const cls = isActive
           ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
-          : (isDone ? "bg-[var(--card)] border-[var(--success)] text-[var(--success)]" : "bg-[var(--content)] border-[var(--border)] text-[var(--foreground)]");
-        return `<button type="button" data-tb-ch="${ch.chapter}" class="px-3 py-1.5 text-xs font-semibold rounded-lg border ${cls} cursor-pointer shrink-0">${isDone ? "✓ " : ""}Ch.${ch.chapter}</button>`;
-      }).join("");
+          : (isSolved || isDone ? "bg-[var(--card)] border-[var(--success)] text-[var(--success)]" : "bg-[var(--content)] border-[var(--border)] text-[var(--foreground)]");
+        return `<button type="button" data-tb-ch="${ch.chapter}" class="px-3 py-1.5 text-xs font-semibold rounded-lg border ${cls} cursor-pointer shrink-0">${isSolved ? "🧩 " : (isDone ? "✓ " : "")}Ch.${ch.chapter}</button>`;
+      }).join("") + `<span class="ml-auto text-xs font-mono text-[var(--muted-foreground)] shrink-0 pl-2">パズル達成: ${solvedCount}/${ORIGINAL_TEXTBOOK.length}</span>`;
 
       tabsEl.querySelectorAll("button[data-tb-ch]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1798,6 +1802,7 @@
 
       const ch = ORIGINAL_TEXTBOOK.find(c => c.chapter === activeTextbookChapter) || ORIGINAL_TEXTBOOK[0];
       const isDone = !!doneMap[ch.chapter];
+      const isPuzzleSolved = !!solvedMap[ch.chapter];
 
       boxEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1829,6 +1834,22 @@
           <pre class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 overflow-x-auto text-xs font-mono leading-relaxed"><code>${escapeHtml(ch.commands)}</code></pre>
         </div>
 
+        ${ch.puzzle ? `
+          <div class="bg-[var(--card)] border-2 ${isPuzzleSolved ? "border-[var(--success)]" : "border-[var(--primary)]"} rounded-lg p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold ${isPuzzleSolved ? "text-[var(--success)]" : "text-[var(--primary)]"}">🧩 Ch.${ch.chapter} 実習パズル ${isPuzzleSolved ? "（🎉 クリア済み）" : "（コマンドで確認して解答）"}</span>
+              <button id="tbPuzzleHintBtn" type="button" class="px-2 py-0.5 text-xs rounded border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">💡 ヒント</button>
+            </div>
+            <p class="text-xs leading-relaxed">${formatInlineCode(ch.puzzle.question)}</p>
+            <div id="tbPuzzleHintBox" class="hidden text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded p-2">${formatInlineCode(ch.puzzle.hint)}</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="tbPuzzleInput" type="text" placeholder="${escapeHtml(ch.puzzle.placeholder || "答えを入力")}" value="${isPuzzleSolved ? escapeHtml(ch.puzzle.answers[0]) : ""}" class="flex-1 min-w-[160px] px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] font-mono focus:outline-none focus:border-[var(--primary)]" />
+              <button id="tbPuzzleSubmitBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">判定する</button>
+            </div>
+            <div id="tbPuzzleFeedback" class="text-xs font-medium ${isPuzzleSolved ? "text-[var(--success)]" : "hidden"}">${isPuzzleSolved ? "🎉 正解！この章のミッションをクリアしました。" : ""}</div>
+          </div>
+        ` : ""}
+
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
           <div class="text-xs text-[var(--muted-foreground)]">
             <strong class="text-[var(--foreground)]">次の章へ:</strong> ${escapeHtml(ch.next)}
@@ -1855,6 +1876,40 @@
       const openGuideBtn = document.getElementById("tbOpenGuideBtn");
       if (openGuideBtn && ch.guideId) {
         openGuideBtn.addEventListener("click", () => openGuideModal(ch.guideId));
+      }
+
+      if (ch.puzzle) {
+        const hintBtn = document.getElementById("tbPuzzleHintBtn");
+        const hintBox = document.getElementById("tbPuzzleHintBox");
+        if (hintBtn && hintBox) {
+          hintBtn.addEventListener("click", () => hintBox.classList.toggle("hidden"));
+        }
+
+        const checkPuzzle = () => {
+          const val = document.getElementById("tbPuzzleInput").value.trim().toLowerCase();
+          const fb = document.getElementById("tbPuzzleFeedback");
+          if (!val) return;
+          if (ch.puzzle.answers.some(ans => ans.toLowerCase() === val)) {
+            if (!state.puzzlesSolved) state.puzzlesSolved = {};
+            const firstTime = !state.puzzlesSolved[ch.chapter];
+            state.puzzlesSolved[ch.chapter] = true;
+            if (firstTime) {
+              const today = getTodayStr();
+              state.dailyActivity[today] = (state.dailyActivity[today] || 0) + 1;
+            }
+            saveState();
+            renderAll();
+          } else {
+            fb.classList.remove("hidden", "text-[var(--success)]");
+            fb.classList.add("text-[var(--warning)]");
+            fb.textContent = "値が異なります。コマンドの出力やヒントを再確認してみてください。";
+          }
+        };
+
+        document.getElementById("tbPuzzleSubmitBtn").addEventListener("click", checkPuzzle);
+        document.getElementById("tbPuzzleInput").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") checkPuzzle();
+        });
       }
 
       document.getElementById("tbDoneNextBtn").addEventListener("click", () => {
@@ -2021,7 +2076,9 @@
             practiceLogs: parsed.practiceLogs || {},
             dailyActivity: parsed.dailyActivity || {},
             vocabProgress: parsed.vocabProgress || {},
-            customTerms: parsed.customTerms || []
+            customTerms: parsed.customTerms || [],
+            textbookDone: parsed.textbookDone || {},
+            puzzlesSolved: parsed.puzzlesSolved || {}
           };
           saveState();
           renderAll();
@@ -2034,7 +2091,7 @@
     });
 
     document.getElementById("resetProgressBtn").addEventListener("click", () => {
-      state = { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [] };
+      state = { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [], textbookDone: {}, puzzlesSolved: {} };
       saveState();
       renderAll();
     });
