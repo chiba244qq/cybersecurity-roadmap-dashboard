@@ -247,43 +247,8 @@
         <!-- Chapter Tabs -->
         <div id="textbookChapterTabs" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1"></div>
 
-        <!-- Split Layout: Textbook (Left) + Inline Terminal (Right) -->
-        <div id="textbookSplitLayout" class="grid grid-cols-1 gap-4">
-          <div id="textbookContentBox" class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-4 sm:p-5 space-y-4"></div>
-          <div id="inlineTerminalPane" class="hidden bg-[var(--content)] border border-[var(--border)] rounded-xl overflow-hidden flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--card)] text-xs">
-              <div class="flex items-center gap-1.5">
-                <button type="button" data-term-mode="ttyd" class="term-mode-btn px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">🐳 Docker (ttyd)</button>
-                <button type="button" data-term-mode="v86" class="term-mode-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] cursor-pointer">💻 単体VM (v86)</button>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <a id="inlineTermExtLink" href="http://127.0.0.1:7681" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--primary)]">別タブ ↗</a>
-                <button id="closeInlineTermBtn" type="button" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer">閉じる</button>
-              </div>
-            </div>
-            <div id="ttydConnectBar" class="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-[var(--border)] bg-[var(--content)] text-xs">
-              <input id="ttydUrlInput" type="url" value="http://127.0.0.1:7681" class="flex-1 min-w-[180px] px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs" />
-              <button id="ttydConnectBtn" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">接続 / 再読込</button>
-              <span class="w-full text-[var(--muted-foreground)]">※ 事前に Mac で <code class="px-1 rounded bg-[var(--card)] border border-[var(--border)] font-mono">cd lab && docker compose up -d</code> を実行してください（ブラウザ設定により https からの http 接続が制限される場合は「別タブ ↗」をご利用ください）。</span>
-            </div>
-            <div id="inlineTerminalFrameWrap" class="w-full h-[380px] lg:h-[420px] bg-black"></div>
-
-            <!-- Integrated Mini AI Assistant directly below console -->
-            <div class="border-t border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-semibold text-[var(--primary)]">🤖 ミニ AI 用語質問（同じ画面内で即確認）</span>
-                <span class="text-xs text-[var(--muted-foreground)]">辞典 / Built-in AI / Ollama / Gemini</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <input id="wsTermInput" type="text" placeholder="コマンドや用語を入力 (例: tcpdump, SUID, Excessive Agency)" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
-                <button id="wsTermAskBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 shrink-0 cursor-pointer">聞く</button>
-              </div>
-              <div id="wsTermResultBox" class="text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5 max-h-[160px] overflow-y-auto space-y-1.5">
-                コマンドや用語の意味をコンソールのすぐ下で調べられます。
-              </div>
-            </div>
-          </div>
-        </div>
+        <!-- Active Chapter Content (Full Width above bottom dock) -->
+        <div id="textbookContentBox" class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-4 sm:p-5 space-y-4"></div>
       </div>
     </section>
 
@@ -391,6 +356,55 @@
     </section>
 
   </div>
+
+  <!-- VS Code-style Bottom Fixed Terminal & AI Dock -->
+  <aside id="bottomTerminalDock" class="fixed bottom-0 left-0 right-0 z-40 bg-[var(--card)] border-t-2 border-[var(--primary)] shadow-2xl flex flex-col">
+    <!-- Dock Header Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 bg-[var(--content)] border-b border-[var(--border)] text-xs">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-bold text-[var(--foreground)] mr-1">💻 ターミナル</span>
+        <button type="button" data-term-mode="ttyd" class="term-mode-btn px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">🐳 Docker (ttyd)</button>
+        <button type="button" data-term-mode="v86" class="term-mode-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">💻 単体VM (v86)</button>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="hidden sm:flex items-center rounded border border-[var(--border)] bg-[var(--card)] p-0.5">
+          <button type="button" data-dock-h="220" class="dock-h-btn px-1.5 py-0.5 rounded text-xs cursor-pointer">小</button>
+          <button type="button" data-dock-h="320" class="dock-h-btn px-1.5 py-0.5 rounded text-xs bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">中</button>
+          <button type="button" data-dock-h="460" class="dock-h-btn px-1.5 py-0.5 rounded text-xs cursor-pointer">大</button>
+        </div>
+        <a id="inlineTermExtLink" href="http://127.0.0.1:7681" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--primary)]">別タブ ↗</a>
+        <button id="toggleDockCollapseBtn" type="button" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-medium cursor-pointer">▼ 最小化</button>
+      </div>
+    </div>
+
+    <!-- Dock Body -->
+    <div id="bottomDockBody" class="flex flex-col lg:flex-row overflow-hidden" style="height: 320px;">
+      <!-- Left / Main: Terminal Iframe -->
+      <div class="flex-1 min-w-0 flex flex-col h-full">
+        <div id="ttydConnectBar" class="flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-[var(--border)] bg-[var(--content)] text-xs shrink-0">
+          <input id="ttydUrlInput" type="url" value="http://127.0.0.1:7681" class="flex-1 min-w-[160px] px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs" />
+          <button id="ttydConnectBtn" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">接続 / 再読込</button>
+          <span class="hidden md:inline text-[var(--muted-foreground)]">Docker起動: <code class="px-1 rounded bg-[var(--card)] border border-[var(--border)] font-mono">cd lab && docker compose up -d</code></span>
+        </div>
+        <div id="inlineTerminalFrameWrap" class="w-full flex-1 min-h-0 bg-black"></div>
+      </div>
+
+      <!-- Right: Integrated Mini AI Assistant -->
+      <div class="hidden lg:flex w-[360px] shrink-0 border-l border-[var(--border)] bg-[var(--card)] p-3 flex-col gap-2 h-full">
+        <div class="flex items-center justify-between gap-2 shrink-0">
+          <span class="text-xs font-semibold text-[var(--primary)]">🤖 ミニ AI 用語質問</span>
+          <span class="text-xs text-[var(--muted-foreground)]">辞典 / AI / Gemini</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <input id="wsTermInput" type="text" placeholder="用語を入力 (例: tcpdump, SUID)" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+          <button id="wsTermAskBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 shrink-0 cursor-pointer">聞く</button>
+        </div>
+        <div id="wsTermResultBox" class="flex-1 min-h-0 overflow-y-auto text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5 space-y-1.5">
+          ターミナルで出てきたコマンドや用語の意味をここで即確認できます。
+        </div>
+      </div>
+    </div>
+  </aside>
 
   <!-- Learning Guide Modal (2-Pane Iframe Workspace + Mobile Tab Switcher) -->
   <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center p-1 sm:p-4 bg-black/70 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
@@ -1966,8 +1980,13 @@
       });
     }
 
-    let inlineTermOpen = false;
+    let inlineTermOpen = true;
     let inlineTermMode = "ttyd";
+    let dockHeight = 320;
+
+    function syncBodyPadding() {
+      document.body.style.paddingBottom = inlineTermOpen ? `${dockHeight + 60}px` : "56px";
+    }
 
     function loadInlineTermFrame() {
       const wrap = document.getElementById("inlineTerminalFrameWrap");
@@ -1977,8 +1996,8 @@
       document.querySelectorAll(".term-mode-btn").forEach(b => {
         const active = b.getAttribute("data-term-mode") === inlineTermMode;
         b.className = active
-          ? "term-mode-btn px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer"
-          : "term-mode-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] cursor-pointer";
+          ? "term-mode-btn px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer"
+          : "term-mode-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer";
       });
 
       if (inlineTermMode === "ttyd") {
@@ -1996,41 +2015,66 @@
 
     function toggleInlineTerminal(forceState) {
       inlineTermOpen = (typeof forceState === "boolean") ? forceState : !inlineTermOpen;
-      const layout = document.getElementById("textbookSplitLayout");
-      const pane = document.getElementById("inlineTerminalPane");
+      const body = document.getElementById("bottomDockBody");
       const wrap = document.getElementById("inlineTerminalFrameWrap");
-      const btn = document.getElementById("toggleInlineTermBtn");
+      const collapseBtn = document.getElementById("toggleDockCollapseBtn");
+      const topBtn = document.getElementById("toggleInlineTermBtn");
 
       if (inlineTermOpen) {
-        layout.className = "grid grid-cols-1 lg:grid-cols-2 gap-4 items-start";
-        pane.classList.remove("hidden");
-        pane.classList.add("flex");
-        loadInlineTermFrame();
-        btn.className = "px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer";
-        btn.textContent = "💻 ターミナルを閉じる";
+        body.classList.remove("hidden");
+        body.classList.add("flex");
+        body.style.height = `${dockHeight}px`;
+        if (!wrap.querySelector("iframe")) loadInlineTermFrame();
+        collapseBtn.textContent = "▼ 最小化";
+        if (topBtn) {
+          topBtn.className = "px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer";
+          topBtn.textContent = "💻 下部ターミナル表示中";
+        }
       } else {
-        layout.className = "grid grid-cols-1 gap-4";
-        pane.classList.add("hidden");
-        pane.classList.remove("flex");
-        wrap.innerHTML = "";
-        btn.className = "px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--content)] text-[var(--primary)] hover:opacity-90 cursor-pointer";
-        btn.textContent = "💻 画面内ターミナル";
+        body.classList.add("hidden");
+        body.classList.remove("flex");
+        collapseBtn.textContent = "▲ ターミナルを開く";
+        if (topBtn) {
+          topBtn.className = "px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--primary)] bg-[var(--content)] text-[var(--primary)] hover:opacity-90 cursor-pointer";
+          topBtn.textContent = "💻 下部ターミナルを開く";
+        }
       }
+      syncBodyPadding();
     }
+
+    document.querySelectorAll(".dock-h-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        dockHeight = Number(btn.getAttribute("data-dock-h"));
+        document.querySelectorAll(".dock-h-btn").forEach(b => {
+          b.className = "dock-h-btn px-1.5 py-0.5 rounded text-xs cursor-pointer";
+        });
+        btn.className = "dock-h-btn px-1.5 py-0.5 rounded text-xs bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer";
+        if (!inlineTermOpen) toggleInlineTerminal(true);
+        else {
+          document.getElementById("bottomDockBody").style.height = `${dockHeight}px`;
+          syncBodyPadding();
+        }
+      });
+    });
 
     document.querySelectorAll(".term-mode-btn").forEach(b => {
       b.addEventListener("click", () => {
         inlineTermMode = b.getAttribute("data-term-mode");
-        if (inlineTermOpen) loadInlineTermFrame();
+        if (!inlineTermOpen) toggleInlineTerminal(true);
+        loadInlineTermFrame();
       });
     });
 
     document.getElementById("ttydConnectBtn").addEventListener("click", () => {
-      if (inlineTermOpen && inlineTermMode === "ttyd") loadInlineTermFrame();
+      if (!inlineTermOpen) toggleInlineTerminal(true);
+      if (inlineTermMode === "ttyd") loadInlineTermFrame();
     });
 
     document.getElementById("toggleInlineTermBtn").addEventListener("click", () => toggleInlineTerminal());
-    document.getElementById("closeInlineTermBtn").addEventListener("click", () => toggleInlineTerminal(false));
+    document.getElementById("toggleDockCollapseBtn").addEventListener("click", () => toggleInlineTerminal());
+
+    // Initialize bottom dock on page load
+    toggleInlineTerminal(true);
 
     document.getElementById("copyLocalDockerBtn").addEventListener("click", async () => {
       const cmd = "cd lab && docker compose up -d";
