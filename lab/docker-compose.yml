@@ -1,8 +1,8 @@
 services:
   linux-lab:
     build:
-      context: ../.devcontainer
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
     container_name: cybersec-linux-lab
     tty: true
     stdin_open: true
@@ -11,7 +11,8 @@ services:
     working_dir: /lab
     ports:
       - "127.0.0.1:7681:7681"
-    command: ttyd -W -p 7681 bash
+      - "127.0.0.1:7682:7682"
+    command: /usr/local/bin/entrypoint.sh
     cap_add:
       - NET_RAW
       - NET_ADMIN

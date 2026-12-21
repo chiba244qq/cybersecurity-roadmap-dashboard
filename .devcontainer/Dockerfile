@@ -40,5 +40,18 @@ RUN ARCH=$(uname -m) && \
 RUN useradd -m -s /bin/bash secuser && \
     echo "secuser ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
+COPY lab/cmd_watcher.py /usr/local/bin/cmd_watcher.py
+COPY lab/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/cmd_watcher.py /usr/local/bin/entrypoint.sh
+
 USER secuser
 WORKDIR /home/secuser
+
+RUN cat <<'EOF' >> /home/secuser/.bashrc
+__record_last_cmd() {
+  local line
+  line=$(HISTTIMEFORMAT= history 1)
+  python3 -c 'import json,os,sys; s=sys.argv[1].strip().split(None,1); p="/tmp/last_cmd.json"; d={"seq":int(s[0]),"cmd":s[1]} if len(s)==2 else {"seq":0,"cmd":""}; open(p+".tmp","w").write(json.dumps(d)); os.replace(p+".tmp",p)' "$line" 2>/dev/null || true
+}
+PROMPT_COMMAND="__record_last_cmd${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+EOF

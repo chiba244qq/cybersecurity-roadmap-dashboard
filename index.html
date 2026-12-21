@@ -389,19 +389,15 @@
         <div id="inlineTerminalFrameWrap" class="w-full flex-1 min-h-0 bg-black"></div>
       </div>
 
-      <!-- Right: Integrated Command Guide & Mini AI Assistant -->
+      <!-- Right: Live Terminal Command Auto-Guide (No AI input) -->
       <div class="hidden lg:flex w-[380px] shrink-0 border-l border-[var(--border)] bg-[var(--card)] p-3 flex-col gap-2 h-full">
         <div class="flex items-center justify-between gap-2 shrink-0">
-          <span class="text-xs font-semibold text-[var(--primary)]">🤖 コマンド解説 &amp; ミニ AI</span>
-          <span class="text-xs text-[var(--muted-foreground)]">狙い・出力の見方 / AI</span>
+          <span class="text-xs font-semibold text-[var(--primary)]">🔍 実行コマンド自動解説</span>
+          <span id="cmdSyncBadge" class="text-xs px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">○ 待機中</span>
         </div>
         <div id="wsTermQuickChips" class="flex flex-wrap gap-1 shrink-0"></div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <input id="wsTermInput" type="text" placeholder="コマンド・用語を入力 (例: ss, tcpdump, jq)" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
-          <button id="wsTermAskBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 shrink-0 cursor-pointer">調べる</button>
-        </div>
         <div id="wsTermResultBox" class="flex-1 min-h-0 overflow-y-auto text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5 space-y-1.5">
-          上のコマンドボタンをクリック、または打ったコマンドを入力すると「狙い」と「出力の読み方」が表示されます。
+          左の Docker ターミナルでコマンドを実行すると、自動的に「狙い」と「出力の読み方」がここに表示されます。
         </div>
       </div>
     </div>
@@ -1848,12 +1844,120 @@
     document.getElementById("termSearchInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") lookupTermWithAI(e.target.value, document.getElementById("termResultBox"));
     });
-    document.getElementById("wsTermAskBtn").addEventListener("click", () => {
-      lookupTermWithAI(document.getElementById("wsTermInput").value, document.getElementById("wsTermResultBox"));
-    });
-    document.getElementById("wsTermInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") lookupTermWithAI(e.target.value, document.getElementById("wsTermResultBox"));
-    });
+
+    const BASIC_CMD_GUIDES = [
+      { keys: ["ls"], cmd: "ls / ls -la", why: "ディレクトリ内のファイル一覧や隠しファイル（`.`始まり）、権限（rwx）を確認する基本コマンドです。", read: "`-la` では左端の権限列（`-rwxr-xr-x` や SUID の `s`）と所有者、ファイルサイズ、更新日時を読みます。" },
+      { keys: ["cat", "head", "tail", "less"], cmd: "cat / head / tail / less", why: "ログファイルや設定ファイル、サンプルルールの中身を確認するために使います。", read: "大きなログでは `cat` より `head -n 20`（先頭）や `tail -n 20`（末尾）を使うと画面が流れず見やすくなります。" },
+      { keys: ["ip", "ifconfig"], cmd: "ip a / ip r", why: "コンテナや Linux マシンのネットワークインターフェース名（`eth0`, `lo`）と IP アドレス・経路を確認します。", read: "`inet 172.x.x.x/16` の行が割り当てられた IP、インターフェース名が `tcpdump -i ...` の指定先になります。" },
+      { keys: ["ps", "top", "htop"], cmd: "ps aux", why: "システム上で現在動いている全プロセスと実行ユーザー（root か一般ユーザーか）を調査します。", read: "`USER` 列が `root` の不審なプロセスや、`COMMAND` 列に見覚えのないスクリプトがないか確認します。" },
+      { keys: ["chmod", "chown"], cmd: "chmod / chown", why: "ファイルやスクリプトの実行権限・アクセス権限を最小限に制御する（最小権限の原則）ために使います。", read: "`chmod 700`（所有者のみ全権限）や `chmod +x`（実行権付与）。`4xxx` は危険な SUID 設定です。" },
+      { keys: ["grep", "awk", "sort", "uniq"], cmd: "grep / awk / sort / uniq", why: "大量のログから特定の攻撃パターン（`Failed password` 等）を抽出し、回数順に集計するためです。", read: "`grep` で行を絞り、`awk` で列を抜き出し、`sort | uniq -c | sort -nr` で頻度ランキングを作ります。" },
+      { keys: ["file", "strings"], cmd: "file / strings", why: "拡張子に騙されずファイルの正体（ELFバイナリ、スクリプト、pcap等）を判定し、可読文字列を抽出します。", read: "`file` が `ELF 64-bit` と出たら実行バイナリ。`strings` で埋め込まれた URL や秘密文字列を探します。" },
+      { keys: ["id", "whoami"], cmd: "id / whoami", why: "現在の自分がどのユーザー権限・グループ（root か非特権ユーザーか）で動いているか確認するためです。", read: "`uid=0(root)` なら管理者権限、コンテナ練習では `uid=1000(secuser)` のように非 root が推奨されます。" }
+    ];
+
+    let lastPolledSeq = -1;
+
+    function explainExecutedCommand(cmdStr) {
+      const box = document.getElementById("wsTermResultBox");
+      if (!box || !cmdStr) return;
+
+      const normalized = cmdStr.trim().replace(/^sudo\s+/, "");
+      const firstToken = (normalized.split(/\s+/)[0] || "").toLowerCase();
+
+      // 1. Search chapter readingGuide
+      const allGuides = getAllCommandGuides();
+      let matched = allGuides.find(g => {
+        const gLower = g.cmd.toLowerCase();
+        return firstToken.length >= 2 && gLower.includes(firstToken);
+      });
+      if (normalized.includes("jq")) {
+        matched = allGuides.find(g => g.cmd.toLowerCase().includes("jq")) || matched;
+      }
+
+      if (matched) {
+        box.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono font-bold text-[var(--foreground)] truncate" title="${escapeHtml(cmdStr)}">$ ${escapeHtml(cmdStr)}</span>
+              <span class="text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--primary)] shrink-0">Ch.${matched.chapter}</span>
+            </div>
+            <div class="space-y-1 leading-relaxed">
+              <div><span class="font-semibold text-[var(--primary)]">なぜ学ぶか:</span> <span class="text-[var(--muted-foreground)]">${formatInlineCode(matched.why)}</span></div>
+              <div><span class="font-semibold text-[var(--success)]">出力の見方:</span> <span class="text-[var(--muted-foreground)]">${formatInlineCode(matched.read)}</span></div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 2. Search basic Linux commands
+      const basic = BASIC_CMD_GUIDES.find(b => b.keys.includes(firstToken));
+      if (basic) {
+        box.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono font-bold text-[var(--foreground)] truncate" title="${escapeHtml(cmdStr)}">$ ${escapeHtml(cmdStr)}</span>
+              <span class="text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] shrink-0">Linux基礎</span>
+            </div>
+            <div class="space-y-1 leading-relaxed">
+              <div><span class="font-semibold text-[var(--primary)]">なぜ学ぶか:</span> <span class="text-[var(--muted-foreground)]">${formatInlineCode(basic.why)}</span></div>
+              <div><span class="font-semibold text-[var(--success)]">出力の見方:</span> <span class="text-[var(--muted-foreground)]">${formatInlineCode(basic.read)}</span></div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 3. Fallback notice
+      box.innerHTML = `
+        <div class="space-y-1.5">
+          <div class="font-mono font-bold text-[var(--foreground)]">$ ${escapeHtml(cmdStr)}</div>
+          <p class="text-[var(--muted-foreground)]">実行を検知しました（このコマンドの専用ガイドは未登録です。上のコマンドボタンや上部の用語AI質問も併用できます）。</p>
+        </div>
+      `;
+    }
+
+    async function pollLastTerminalCmd() {
+      const badge = document.getElementById("cmdSyncBadge");
+      if (!inlineTermOpen || inlineTermMode !== "ttyd") {
+        if (badge) {
+          badge.textContent = "○ 停止中";
+          badge.className = "text-xs px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]";
+        }
+        return;
+      }
+
+      const ttydUrl = (document.getElementById("ttydUrlInput")?.value || "http://127.0.0.1:7681").trim();
+      let apiUrl = "http://127.0.0.1:7682/last_cmd";
+      try {
+        const u = new URL(ttydUrl);
+        apiUrl = `${u.protocol}//${u.hostname}:7682/last_cmd`;
+      } catch (e) {}
+
+      try {
+        const res = await fetch(apiUrl, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (badge) {
+            badge.textContent = "● 自動連動中";
+            badge.className = "text-xs px-1.5 py-0.5 rounded bg-[var(--success)] text-[var(--primary-foreground)] font-semibold";
+          }
+          if (data && data.cmd && data.seq !== lastPolledSeq) {
+            lastPolledSeq = data.seq;
+            explainExecutedCommand(data.cmd);
+          }
+          return;
+        }
+      } catch (e) {}
+
+      if (badge) {
+        badge.textContent = "○ 未接続";
+        badge.className = "text-xs px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]";
+      }
+    }
+
+    setInterval(pollLastTerminalCmd, 1000);
 
     let activeTextbookChapter = 1;
     let activeCmdOs = "linux";
