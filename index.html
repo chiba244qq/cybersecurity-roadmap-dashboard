@@ -389,18 +389,19 @@
         <div id="inlineTerminalFrameWrap" class="w-full flex-1 min-h-0 bg-black"></div>
       </div>
 
-      <!-- Right: Integrated Mini AI Assistant -->
-      <div class="hidden lg:flex w-[360px] shrink-0 border-l border-[var(--border)] bg-[var(--card)] p-3 flex-col gap-2 h-full">
+      <!-- Right: Integrated Command Guide & Mini AI Assistant -->
+      <div class="hidden lg:flex w-[380px] shrink-0 border-l border-[var(--border)] bg-[var(--card)] p-3 flex-col gap-2 h-full">
         <div class="flex items-center justify-between gap-2 shrink-0">
-          <span class="text-xs font-semibold text-[var(--primary)]">🤖 ミニ AI 用語質問</span>
-          <span class="text-xs text-[var(--muted-foreground)]">辞典 / AI / Gemini</span>
+          <span class="text-xs font-semibold text-[var(--primary)]">🤖 コマンド解説 &amp; ミニ AI</span>
+          <span class="text-xs text-[var(--muted-foreground)]">狙い・出力の見方 / AI</span>
         </div>
+        <div id="wsTermQuickChips" class="flex flex-wrap gap-1 shrink-0"></div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <input id="wsTermInput" type="text" placeholder="用語を入力 (例: tcpdump, SUID)" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
-          <button id="wsTermAskBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 shrink-0 cursor-pointer">聞く</button>
+          <input id="wsTermInput" type="text" placeholder="コマンド・用語を入力 (例: ss, tcpdump, jq)" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+          <button id="wsTermAskBtn" type="button" class="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 shrink-0 cursor-pointer">調べる</button>
         </div>
         <div id="wsTermResultBox" class="flex-1 min-h-0 overflow-y-auto text-xs text-[var(--muted-foreground)] bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-2.5 space-y-1.5">
-          ターミナルで出てきたコマンドや用語の意味をここで即確認できます。
+          上のコマンドボタンをクリック、または打ったコマンドを入力すると「狙い」と「出力の読み方」が表示されます。
         </div>
       </div>
     </div>
@@ -1683,15 +1684,54 @@
       });
     }
 
+    function getAllCommandGuides() {
+      if (typeof ORIGINAL_TEXTBOOK === "undefined") return [];
+      const list = [];
+      ORIGINAL_TEXTBOOK.forEach(ch => {
+        if (ch.readingGuide) {
+          ch.readingGuide.forEach(g => list.push({ chapter: ch.chapter, ...g }));
+        }
+      });
+      return list;
+    }
+
+    function renderCommandGuideToBox(box, g) {
+      box.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono font-bold text-[var(--foreground)]">${escapeHtml(g.cmd)}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--primary)] shrink-0">Ch.${g.chapter}</span>
+          </div>
+          <div class="space-y-1 leading-relaxed">
+            <div><span class="font-semibold text-[var(--primary)]">なぜ学ぶか:</span> <span class="text-[var(--muted-foreground)]">${formatInlineCode(g.why)}</span></div>
+            <div><span class="font-semibold text-[var(--success)]">出力の見方:</span> <span class="text-[var(--muted-foreground)]">${formatInlineCode(g.read)}</span></div>
+          </div>
+          <button type="button" class="ask-deep-ai-btn px-2.5 py-1 text-xs rounded border border-[var(--border)] bg-[var(--card)] text-[var(--primary)] cursor-pointer">🤖 AIでさらに詳しく聞く</button>
+        </div>
+      `;
+      box.querySelector(".ask-deep-ai-btn").addEventListener("click", () => runLiveAiExplain(g.cmd, box));
+    }
+
     async function lookupTermWithAI(rawQuery, targetBox) {
       const q = rawQuery.trim();
       const box = targetBox || document.getElementById("termResultBox");
       if (!q || !box) return;
 
+      const ql = q.toLowerCase();
+      const cmdHits = getAllCommandGuides().filter(g =>
+        g.cmd.toLowerCase().includes(ql) ||
+        ql.split(/\s+/).some(tok => tok.length >= 2 && !tok.startsWith("-") && g.cmd.toLowerCase().includes(tok))
+      );
+
+      if (cmdHits.length > 0) {
+        renderCommandGuideToBox(box, cmdHits[0]);
+        return;
+      }
+
       const all = getAllTerms();
       const hits = all.filter(item =>
-        item.term.toLowerCase().includes(q.toLowerCase()) ||
-        item.desc.toLowerCase().includes(q.toLowerCase())
+        item.term.toLowerCase().includes(ql) ||
+        item.desc.toLowerCase().includes(ql)
       );
 
       if (hits.length > 0) {
@@ -1942,6 +1982,24 @@
             copyCmdBtn.textContent = "コピー済み";
             setTimeout(() => { copyCmdBtn.textContent = "コマンドをコピー"; }, 1500);
           } catch (e) {}
+          const wsBox = document.getElementById("wsTermResultBox");
+          if (wsBox && ch.readingGuide && ch.readingGuide.length) {
+            renderCommandGuideToBox(wsBox, { chapter: ch.chapter, ...ch.readingGuide[0] });
+          }
+        });
+      }
+
+      const chipsEl = document.getElementById("wsTermQuickChips");
+      const wsBox = document.getElementById("wsTermResultBox");
+      if (chipsEl && ch.readingGuide) {
+        chipsEl.innerHTML = ch.readingGuide.map((g, idx) =>
+          `<button type="button" data-chip-idx="${idx}" class="px-2 py-0.5 text-xs font-mono rounded border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] text-[var(--primary)] cursor-pointer truncate max-w-[175px]" title="${escapeHtml(g.cmd)}">${escapeHtml(g.cmd.split(" ")[0])}</button>`
+        ).join("");
+        chipsEl.querySelectorAll("button[data-chip-idx]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const g = ch.readingGuide[Number(btn.getAttribute("data-chip-idx"))];
+            if (g && wsBox) renderCommandGuideToBox(wsBox, { chapter: ch.chapter, ...g });
+          });
         });
       }
 
