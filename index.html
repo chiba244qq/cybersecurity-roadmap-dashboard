@@ -447,8 +447,8 @@
     </div>
   </div>
 
-  <script src="./guides.js?v=20261221"></script>
-  <script src="./textbook.js?v=20261221"></script>
+  <script src="./guides.js?v=20261221b"></script>
+  <script src="./textbook.js?v=20261221b"></script>
   <script>
     const ROADMAP_DATA = [
       {
@@ -1883,6 +1883,21 @@
           </div>
           <pre class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 overflow-x-auto text-xs font-mono leading-relaxed"><code>${escapeHtml(currentCmdText)}</code></pre>
         </div>
+
+        ${ch.readingGuide && ch.readingGuide.length ? `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2.5">
+            <div class="text-xs font-semibold text-[var(--primary)]">🔍 コマンドの狙いと出力の読み方</div>
+            <div class="space-y-2.5">
+              ${ch.readingGuide.map(g => `
+                <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-md p-2.5 space-y-1 text-xs leading-relaxed">
+                  <div class="font-mono font-semibold text-[var(--foreground)]">${escapeHtml(g.cmd)}</div>
+                  <div><span class="font-semibold text-[var(--primary)]">なぜ学ぶか:</span> <span class="text-[var(--muted-foreground)]">${formatInlineCode(g.why)}</span></div>
+                  <div><span class="font-semibold text-[var(--success)]">出力の見方:</span> <span class="text-[var(--muted-foreground)]">${formatInlineCode(g.read)}</span></div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
 
         ${ch.puzzle ? `
           <div class="bg-[var(--card)] border-2 ${isPuzzleSolved ? "border-[var(--success)]" : "border-[var(--primary)]"} rounded-lg p-3.5 space-y-2.5">
