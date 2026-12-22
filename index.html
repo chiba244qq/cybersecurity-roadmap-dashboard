@@ -369,8 +369,11 @@
     <div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 bg-[var(--content)] border-b border-[var(--border)] text-xs">
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="font-bold text-[var(--foreground)] mr-1">💻 ターミナル</span>
-        <button type="button" data-term-mode="ttyd" class="term-mode-btn px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">🐳 Docker (ttyd)</button>
-        <button type="button" data-term-mode="v86" class="term-mode-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">💻 単体VM (v86)</button>
+        <div id="terminalTabsBar" class="flex flex-wrap items-center gap-1"></div>
+        <button id="addTermTabBtn" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--primary)] font-bold cursor-pointer" title="新しいターミナルタブを追加">＋</button>
+        <span class="text-[var(--border)] mx-0.5">|</span>
+        <button type="button" data-term-mode="ttyd" class="term-mode-btn px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">🐳 ttyd</button>
+        <button type="button" data-term-mode="v86" class="term-mode-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">💻 v86</button>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <div class="hidden sm:flex items-center rounded border border-[var(--border)] bg-[var(--card)] p-0.5">
@@ -2268,40 +2271,134 @@
     let inlineTermOpen = true;
     let inlineTermMode = "ttyd";
     let dockHeight = 320;
+    let termTabs = [{ id: 1, label: "Tab 1", mode: "ttyd" }];
+    let activeTermTabId = 1;
+    let nextTermTabSeq = 2;
 
     function syncBodyPadding() {
       document.body.style.paddingBottom = inlineTermOpen ? `${dockHeight + 60}px` : "56px";
     }
 
-    function loadInlineTermFrame() {
+    function getTabUrl(mode) {
+      if (mode === "ttyd") {
+        return (document.getElementById("ttydUrlInput")?.value || "http://127.0.0.1:7681").trim() || "http://127.0.0.1:7681";
+      }
+      return "https://copy.sh/v86/?profile=buildroot";
+    }
+
+    function renderTerminalTabs() {
+      const bar = document.getElementById("terminalTabsBar");
+      if (!bar) return;
+      bar.innerHTML = termTabs.map(t => {
+        const isActive = t.id === activeTermTabId;
+        const icon = t.mode === "ttyd" ? "🐳" : "💻";
+        const cls = isActive
+          ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold"
+          : "bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]";
+        return `
+          <div class="inline-flex items-center rounded border ${cls} overflow-hidden">
+            <button type="button" data-select-tab="${t.id}" class="px-2 py-0.5 text-xs cursor-pointer">${icon} ${escapeHtml(t.label)}</button>
+            ${termTabs.length > 1 ? `<button type="button" data-close-tab="${t.id}" class="px-1.5 py-0.5 text-xs opacity-75 hover:opacity-100 cursor-pointer" title="タブを閉じる">×</button>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      bar.querySelectorAll("button[data-select-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          switchTerminalTab(Number(btn.getAttribute("data-select-tab")));
+        });
+      });
+
+      bar.querySelectorAll("button[data-close-tab]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          closeTerminalTab(Number(btn.getAttribute("data-close-tab")));
+        });
+      });
+    }
+
+    function ensureActiveTabIframe(forceReload) {
       const wrap = document.getElementById("inlineTerminalFrameWrap");
       const extLink = document.getElementById("inlineTermExtLink");
       const bar = document.getElementById("ttydConnectBar");
+      const activeTab = termTabs.find(t => t.id === activeTermTabId) || termTabs[0];
+      if (!activeTab || !wrap) return;
+
+      inlineTermMode = activeTab.mode;
 
       document.querySelectorAll(".term-mode-btn").forEach(b => {
         const active = b.getAttribute("data-term-mode") === inlineTermMode;
         b.className = active
-          ? "term-mode-btn px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer"
-          : "term-mode-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer";
+          ? "term-mode-btn px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer"
+          : "term-mode-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer";
       });
 
-      if (inlineTermMode === "ttyd") {
-        bar.classList.remove("hidden");
-        const url = document.getElementById("ttydUrlInput").value.trim() || "http://127.0.0.1:7681";
-        extLink.href = url;
-        wrap.innerHTML = `<iframe src="${escapeHtml(url)}" title="Local Docker ttyd Terminal" class="w-full h-full border-0" allow="fullscreen; clipboard-read; clipboard-write"></iframe>`;
-      } else {
-        bar.classList.add("hidden");
-        const url = "https://copy.sh/v86/?profile=buildroot";
-        extLink.href = url;
-        wrap.innerHTML = `<iframe src="${url}" title="v86 Buildroot Linux Terminal" class="w-full h-full border-0" allow="fullscreen"></iframe>`;
+      const url = getTabUrl(activeTab.mode);
+      extLink.href = url;
+      if (activeTab.mode === "ttyd") bar.classList.remove("hidden");
+      else bar.classList.add("hidden");
+
+      // Hide all existing iframes without destroying sessions
+      wrap.querySelectorAll("iframe[data-tab-id]").forEach(ifr => {
+        ifr.classList.add("hidden");
+      });
+
+      let ifr = wrap.querySelector(`iframe[data-tab-id="${activeTab.id}"]`);
+      if (!ifr) {
+        ifr = document.createElement("iframe");
+        ifr.setAttribute("data-tab-id", String(activeTab.id));
+        ifr.className = "w-full h-full border-0";
+        ifr.title = `${activeTab.label} (${activeTab.mode})`;
+        ifr.setAttribute("allow", "fullscreen; clipboard-read; clipboard-write");
+        ifr.src = url;
+        wrap.appendChild(ifr);
+      } else if (forceReload) {
+        ifr.src = url;
       }
+      ifr.classList.remove("hidden");
+      renderTerminalTabs();
+    }
+
+    function switchTerminalTab(tabId) {
+      activeTermTabId = tabId;
+      if (!inlineTermOpen) toggleInlineTerminal(true);
+      else ensureActiveTabIframe(false);
+    }
+
+    function addTerminalTab() {
+      if (termTabs.length >= 5) {
+        alert("ターミナルタブは最大 5 つまで同時に開けます。");
+        return;
+      }
+      const newTab = { id: nextTermTabSeq, label: `Tab ${nextTermTabSeq}`, mode: inlineTermMode };
+      nextTermTabSeq++;
+      termTabs.push(newTab);
+      activeTermTabId = newTab.id;
+      if (!inlineTermOpen) toggleInlineTerminal(true);
+      else ensureActiveTabIframe(false);
+    }
+
+    function closeTerminalTab(tabId) {
+      if (termTabs.length <= 1) return;
+      const idx = termTabs.findIndex(t => t.id === tabId);
+      if (idx < 0) return;
+      termTabs.splice(idx, 1);
+      const wrap = document.getElementById("inlineTerminalFrameWrap");
+      const ifr = wrap ? wrap.querySelector(`iframe[data-tab-id="${tabId}"]`) : null;
+      if (ifr) ifr.remove();
+      if (activeTermTabId === tabId) {
+        activeTermTabId = termTabs[Math.max(0, idx - 1)].id;
+      }
+      ensureActiveTabIframe(false);
+    }
+
+    function loadInlineTermFrame() {
+      ensureActiveTabIframe(true);
     }
 
     function toggleInlineTerminal(forceState) {
       inlineTermOpen = (typeof forceState === "boolean") ? forceState : !inlineTermOpen;
       const body = document.getElementById("bottomDockBody");
-      const wrap = document.getElementById("inlineTerminalFrameWrap");
       const collapseBtn = document.getElementById("toggleDockCollapseBtn");
       const topBtn = document.getElementById("toggleInlineTermBtn");
 
@@ -2309,7 +2406,7 @@
         body.classList.remove("hidden");
         body.classList.add("flex");
         body.style.height = `${dockHeight}px`;
-        if (!wrap.querySelector("iframe")) loadInlineTermFrame();
+        ensureActiveTabIframe(false);
         collapseBtn.textContent = "▼ 最小化";
         if (topBtn) {
           topBtn.className = "px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer";
@@ -2326,6 +2423,8 @@
       }
       syncBodyPadding();
     }
+
+    document.getElementById("addTermTabBtn").addEventListener("click", addTerminalTab);
 
     document.querySelectorAll(".dock-h-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -2344,9 +2443,12 @@
 
     document.querySelectorAll(".term-mode-btn").forEach(b => {
       b.addEventListener("click", () => {
-        inlineTermMode = b.getAttribute("data-term-mode");
+        const newMode = b.getAttribute("data-term-mode");
+        const activeTab = termTabs.find(t => t.id === activeTermTabId);
+        if (activeTab) activeTab.mode = newMode;
+        inlineTermMode = newMode;
         if (!inlineTermOpen) toggleInlineTerminal(true);
-        loadInlineTermFrame();
+        ensureActiveTabIframe(true);
       });
     });
 
