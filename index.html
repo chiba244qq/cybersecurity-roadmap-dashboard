@@ -167,10 +167,16 @@
 
       <!-- AI Term Lookup & Flashcard Spaced Repetition -->
       <div class="pt-3 border-t border-[var(--card-border)] grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- Left: Flashcard Quick Review -->
+        <!-- Left: Flashcard / 4-Choice Quiz Quick Review -->
         <div class="lg:col-span-6 bg-[var(--content)] border border-[var(--card-border)] rounded-lg p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">🧠 用語フラッシュカード反復</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">🧠 用語反復</h2>
+              <div class="flex items-center rounded border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+                <button type="button" data-fc-mode="quiz" class="fc-mode-btn px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">📝 4択</button>
+                <button type="button" data-fc-mode="card" class="fc-mode-btn px-2 py-0.5 rounded text-[var(--muted-foreground)] cursor-pointer">🃏 めくる</button>
+              </div>
+            </div>
             <span id="flashcardStats" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
           </div>
           <div id="flashcardBox" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2.5"></div>
@@ -1587,11 +1593,64 @@
 
     let currentFlashcardId = null;
     let flashcardRevealed = false;
+    let flashcardMode = "quiz"; // "quiz" (4択) | "card" (めくる)
+    let quizState = { cardId: null, choices: [], selectedIdx: null, answered: false };
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function recordVocabSuccess(cardId) {
+      const today = getTodayStr();
+      const prog = state.vocabProgress || {};
+      const p = prog[cardId] || { level: 0, count: 0 };
+      const nextLvl = Math.min(p.level + 1, REVIEW_INTERVALS.length);
+      const days = REVIEW_INTERVALS[nextLvl - 1];
+      if (!state.vocabProgress) state.vocabProgress = {};
+      state.vocabProgress[cardId] = {
+        level: nextLvl,
+        count: p.count + 1,
+        nextReview: addDaysStr(today, days)
+      };
+      state.dailyActivity[today] = (state.dailyActivity[today] || 0) + 1;
+      saveState();
+      renderKPIs();
+      renderReviewPanel();
+    }
+
+    function moveNextFlashcard(pool, currentId) {
+      flashcardRevealed = false;
+      quizState = { cardId: null, choices: [], selectedIdx: null, answered: false };
+      const today = getTodayStr();
+      const nextDue = getAllTerms().filter(item => {
+        const np = (state.vocabProgress || {})[item.id];
+        return (!np || !np.nextReview || np.nextReview <= today) && item.id !== currentId;
+      });
+      if (nextDue.length > 0) {
+        currentFlashcardId = nextDue[0].id;
+      } else {
+        const idx = pool.findIndex(i => i.id === currentId);
+        currentFlashcardId = pool[(idx + 1) % pool.length].id;
+      }
+      renderFlashcards();
+    }
 
     function renderFlashcards() {
       const box = document.getElementById("flashcardBox");
       const statsEl = document.getElementById("flashcardStats");
       if (!box) return;
+
+      document.querySelectorAll(".fc-mode-btn").forEach(b => {
+        const active = b.getAttribute("data-fc-mode") === flashcardMode;
+        b.className = active
+          ? "fc-mode-btn px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer"
+          : "fc-mode-btn px-2 py-0.5 rounded text-[var(--muted-foreground)] cursor-pointer";
+      });
 
       const allTerms = getAllTerms();
       if (allTerms.length === 0) return;
@@ -1611,6 +1670,73 @@
       currentFlashcardId = card.id;
       const p = prog[card.id] || { level: 0, count: 0 };
 
+      if (flashcardMode === "quiz" && allTerms.length >= 4) {
+        if (quizState.cardId !== card.id) {
+          const distractors = shuffleArray(allTerms.filter(i => i.id !== card.id)).slice(0, 3);
+          const choices = shuffleArray([
+            { text: card.desc, isCorrect: true },
+            ...distractors.map(d => ({ text: d.desc, isCorrect: false }))
+          ]);
+          quizState = { cardId: card.id, choices, selectedIdx: null, answered: false };
+        }
+
+        const labels = ["A", "B", "C", "D"];
+        const isCorrectPicked = quizState.answered && quizState.choices[quizState.selectedIdx]?.isCorrect;
+
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--primary)] font-medium">${escapeHtml(card.tag || "用語")}</span>
+            <span class="font-mono text-[var(--muted-foreground)]">Lv.${p.level} · ×${p.count}回</span>
+          </div>
+          <div class="text-sm font-bold leading-snug">「${escapeHtml(card.term)}」の説明として正しいものは？</div>
+          <div class="space-y-1.5">
+            ${quizState.choices.map((ch, idx) => {
+              let btnCls = "border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)]";
+              if (quizState.answered) {
+                if (ch.isCorrect) {
+                  btnCls = "border-[var(--success)] bg-[var(--content)] ring-1 ring-[var(--success)]";
+                } else if (idx === quizState.selectedIdx) {
+                  btnCls = "border-[var(--warning)] bg-[var(--content)] ring-1 ring-[var(--warning)]";
+                } else {
+                  btnCls = "border-[var(--card-border)] bg-[var(--content)] opacity-60";
+                }
+              }
+              return `
+                <button type="button" data-quiz-idx="${idx}" ${quizState.answered ? "disabled" : ""} class="w-full text-left flex items-start gap-2 px-2.5 py-2 rounded-md border ${btnCls} text-xs leading-relaxed transition cursor-pointer disabled:cursor-default">
+                  <span class="font-mono font-bold text-[var(--primary)] shrink-0">${labels[idx]}.</span>
+                  <span>${escapeHtml(ch.text)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span class="text-xs font-medium ${quizState.answered ? (isCorrectPicked ? "text-[var(--success)]" : "text-[var(--warning)]") : "text-[var(--muted-foreground)]"}">
+              ${quizState.answered ? (isCorrectPicked ? "🎉 正解！(+1 記録済み)" : "不正解：緑の枠が正解です") : "4つから1つ選択してください"}
+            </span>
+            <button id="fcNextQuizBtn" type="button" class="px-3 py-1.5 text-xs rounded-md ${quizState.answered ? "bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold" : "border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)]"} cursor-pointer">
+              次の問題 →
+            </button>
+          </div>
+        `;
+
+        box.querySelectorAll("button[data-quiz-idx]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (quizState.answered) return;
+            const idx = Number(btn.getAttribute("data-quiz-idx"));
+            quizState.selectedIdx = idx;
+            quizState.answered = true;
+            if (quizState.choices[idx].isCorrect) {
+              recordVocabSuccess(card.id);
+            }
+            renderFlashcards();
+          });
+        });
+
+        document.getElementById("fcNextQuizBtn").addEventListener("click", () => moveNextFlashcard(pool, card.id));
+        return;
+      }
+
+      // Classic Flip Card Mode
       box.innerHTML = `
         <div class="flex items-center justify-between gap-2 text-xs">
           <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--primary)] font-medium">${escapeHtml(card.tag || "用語")}</span>
@@ -1642,43 +1768,25 @@
       const knownBtn = document.getElementById("fcKnownBtn");
       if (knownBtn) {
         knownBtn.addEventListener("click", () => {
-          const nextLvl = Math.min(p.level + 1, REVIEW_INTERVALS.length);
-          const days = REVIEW_INTERVALS[nextLvl - 1];
-          if (!state.vocabProgress) state.vocabProgress = {};
-          state.vocabProgress[card.id] = {
-            level: nextLvl,
-            count: p.count + 1,
-            nextReview: addDaysStr(today, days)
-          };
-          state.dailyActivity[today] = (state.dailyActivity[today] || 0) + 1;
-          saveState();
-          flashcardRevealed = false;
-          const nextPool = getAllTerms().filter(item => {
-            const np = state.vocabProgress[item.id];
-            return (!np || !np.nextReview || np.nextReview <= today) && item.id !== card.id;
-          });
-          currentFlashcardId = nextPool.length ? nextPool[0].id : null;
-          renderAll();
+          recordVocabSuccess(card.id);
+          moveNextFlashcard(pool, card.id);
         });
       }
 
       const againBtn = document.getElementById("fcAgainBtn");
       if (againBtn) {
-        againBtn.addEventListener("click", () => {
-          flashcardRevealed = false;
-          const idx = pool.findIndex(i => i.id === card.id);
-          currentFlashcardId = pool[(idx + 1) % pool.length].id;
-          renderFlashcards();
-        });
+        againBtn.addEventListener("click", () => moveNextFlashcard(pool, card.id));
       }
 
-      document.getElementById("fcSkipBtn").addEventListener("click", () => {
-        flashcardRevealed = false;
-        const idx = pool.findIndex(i => i.id === card.id);
-        currentFlashcardId = pool[(idx + 1) % pool.length].id;
+      document.getElementById("fcSkipBtn").addEventListener("click", () => moveNextFlashcard(pool, card.id));
+    }
+
+    document.querySelectorAll(".fc-mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        flashcardMode = btn.getAttribute("data-fc-mode");
         renderFlashcards();
       });
-    }
+    });
 
     function getAllCommandGuides() {
       if (typeof ORIGINAL_TEXTBOOK === "undefined") return [];
