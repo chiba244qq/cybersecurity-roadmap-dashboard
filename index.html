@@ -395,7 +395,7 @@
           <button id="ttydConnectBtn" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">接続 / 再読込</button>
           <span class="hidden md:inline text-[var(--muted-foreground)]">Docker起動: <code class="px-1 rounded bg-[var(--card)] border border-[var(--border)] font-mono">cd lab && docker compose up -d</code></span>
         </div>
-        <div id="inlineTerminalFrameWrap" class="w-full flex-1 min-h-0 bg-black"></div>
+        <div id="inlineTerminalFrameWrap" class="relative w-full flex-1 min-h-0 bg-black overflow-hidden"></div>
       </div>
 
       <!-- Right: Live Terminal Command Auto-Guide (No AI input) -->
@@ -2334,28 +2334,29 @@
       });
 
       const url = getTabUrl(activeTab.mode);
+      const tabUrl = activeTab.mode === "ttyd" ? `${url}${url.includes("?") ? "&" : "?"}tab=${activeTab.id}` : url;
       extLink.href = url;
       if (activeTab.mode === "ttyd") bar.classList.remove("hidden");
       else bar.classList.add("hidden");
 
-      // Hide all existing iframes without destroying sessions
+      // Keep all tab iframes sized (avoid display:none which breaks xterm.js canvas)
       wrap.querySelectorAll("iframe[data-tab-id]").forEach(ifr => {
-        ifr.classList.add("hidden");
+        ifr.className = "absolute inset-0 w-full h-full border-0 invisible pointer-events-none z-0";
       });
 
       let ifr = wrap.querySelector(`iframe[data-tab-id="${activeTab.id}"]`);
       if (!ifr) {
         ifr = document.createElement("iframe");
         ifr.setAttribute("data-tab-id", String(activeTab.id));
-        ifr.className = "w-full h-full border-0";
         ifr.title = `${activeTab.label} (${activeTab.mode})`;
         ifr.setAttribute("allow", "fullscreen; clipboard-read; clipboard-write");
-        ifr.src = url;
+        ifr.src = tabUrl;
         wrap.appendChild(ifr);
       } else if (forceReload) {
-        ifr.src = url;
+        ifr.src = tabUrl;
       }
-      ifr.classList.remove("hidden");
+      ifr.className = "absolute inset-0 w-full h-full border-0 visible z-10";
+      try { ifr.focus(); } catch (e) {}
       renderTerminalTabs();
     }
 
