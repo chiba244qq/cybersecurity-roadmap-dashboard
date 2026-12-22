@@ -179,6 +179,7 @@
             </div>
             <span id="flashcardStats" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
           </div>
+          <div id="vocabRankBar" class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg px-3 py-2 space-y-1.5"></div>
           <div id="flashcardBox" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2.5"></div>
         </div>
 
@@ -672,11 +673,12 @@
             vocabProgress: parsed.vocabProgress || {},
             customTerms: parsed.customTerms || [],
             textbookDone: parsed.textbookDone || {},
-            puzzlesSolved: parsed.puzzlesSolved || {}
+            puzzlesSolved: parsed.puzzlesSolved || {},
+            quizStats: parsed.quizStats || { answered: 0, correct: 0 }
           };
         }
       } catch (e) {}
-      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [], textbookDone: {}, puzzlesSolved: {} };
+      return { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [], textbookDone: {}, puzzlesSolved: {}, quizStats: { answered: 0, correct: 0 } };
     }
 
     function saveState() {
@@ -1608,22 +1610,69 @@
       return copy;
     }
 
-    function recordVocabSuccess(cardId) {
+    function recordVocabSuccess(cardId, fromQuiz) {
       const today = getTodayStr();
       const prog = state.vocabProgress || {};
-      const p = prog[cardId] || { level: 0, count: 0 };
+      const p = prog[cardId] || { level: 0, count: 0, wrongCount: 0 };
       const nextLvl = Math.min(p.level + 1, REVIEW_INTERVALS.length);
       const days = REVIEW_INTERVALS[nextLvl - 1];
       if (!state.vocabProgress) state.vocabProgress = {};
       state.vocabProgress[cardId] = {
         level: nextLvl,
         count: p.count + 1,
+        wrongCount: p.wrongCount || 0,
         nextReview: addDaysStr(today, days)
       };
+      if (fromQuiz) {
+        if (!state.quizStats) state.quizStats = { answered: 0, correct: 0 };
+        state.quizStats.answered += 1;
+        state.quizStats.correct += 1;
+      }
       state.dailyActivity[today] = (state.dailyActivity[today] || 0) + 1;
       saveState();
       renderKPIs();
       renderReviewPanel();
+    }
+
+    function recordVocabWrong(cardId) {
+      const today = getTodayStr();
+      const prog = state.vocabProgress || {};
+      const p = prog[cardId] || { level: 0, count: 0, wrongCount: 0 };
+      if (!state.vocabProgress) state.vocabProgress = {};
+      state.vocabProgress[cardId] = {
+        level: Math.max(0, p.level - 1),
+        count: p.count,
+        wrongCount: (p.wrongCount || 0) + 1,
+        nextReview: today
+      };
+      if (!state.quizStats) state.quizStats = { answered: 0, correct: 0 };
+      state.quizStats.answered += 1;
+      saveState();
+    }
+
+    function getVocabRankInfo() {
+      const allTerms = getAllTerms();
+      const prog = state.vocabProgress || {};
+      const totalPts = allTerms.reduce((acc, t) => acc + ((prog[t.id] && prog[t.id].level) || 0), 0);
+      const maxPts = Math.max(1, allTerms.length * REVIEW_INTERVALS.length);
+      const qs = state.quizStats || { answered: 0, correct: 0 };
+      const accPct = qs.answered > 0 ? Math.round((qs.correct / qs.answered) * 100) : 0;
+
+      const tiers = [
+        { min: 0, lv: 1, title: "見習い (Novice)", next: 10 },
+        { min: 10, lv: 2, title: "基礎習得 (Apprentice)", next: 25 },
+        { min: 25, lv: 3, title: "実務初級 (Practitioner)", next: 45 },
+        { min: 45, lv: 4, title: "アナリスト (Analyst)", next: 70 },
+        { min: 70, lv: 5, title: "スペシャリスト (Specialist)", next: 90 },
+        { min: 90, lv: 6, title: "マスター (Master)", next: maxPts }
+      ];
+      let current = tiers[0];
+      for (const tier of tiers) {
+        if (totalPts >= tier.min) current = tier;
+      }
+      const span = Math.max(1, current.next - current.min);
+      const barPct = current.lv === 6 ? 100 : Math.min(100, Math.round(((totalPts - current.min) / span) * 100));
+      return { totalPts, maxPts, qs, accPct, current, barPct };
     }
 
     function moveNextFlashcard(pool, currentId) {
@@ -1667,6 +1716,23 @@
 
       const learnedCount = allTerms.filter(item => prog[item.id] && prog[item.id].count > 0).length;
       statsEl.textContent = `本日残り: ${dueList.length} / 全 ${allTerms.length} 語 (学習済 ${learnedCount})`;
+
+      const rankBar = document.getElementById("vocabRankBar");
+      if (rankBar) {
+        const info = getVocabRankInfo();
+        rankBar.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">🏅 Lv.${info.current.lv} ${info.current.title}</span>
+              <span class="font-mono text-[var(--muted-foreground)]">${info.totalPts} pt</span>
+            </div>
+            <span class="font-mono text-[var(--muted-foreground)]">4択正答率: <strong>${info.accPct}%</strong> (${info.qs.correct}/${info.qs.answered})</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-[var(--content)] overflow-hidden">
+            <div class="h-full bg-[var(--primary)] transition-all duration-300" style="width: ${info.barPct}%"></div>
+          </div>
+        `;
+      }
 
       const pool = dueList.length > 0 ? dueList : allTerms;
       let card = pool.find(i => i.id === currentFlashcardId) || pool[0];
@@ -1729,7 +1795,9 @@
             quizState.selectedIdx = idx;
             quizState.answered = true;
             if (quizState.choices[idx].isCorrect) {
-              recordVocabSuccess(card.id);
+              recordVocabSuccess(card.id, true);
+            } else {
+              recordVocabWrong(card.id);
             }
             renderFlashcards();
           });
@@ -2553,7 +2621,8 @@
             vocabProgress: parsed.vocabProgress || {},
             customTerms: parsed.customTerms || [],
             textbookDone: parsed.textbookDone || {},
-            puzzlesSolved: parsed.puzzlesSolved || {}
+            puzzlesSolved: parsed.puzzlesSolved || {},
+            quizStats: parsed.quizStats || { answered: 0, correct: 0 }
           };
           saveState();
           renderAll();
@@ -2566,7 +2635,7 @@
     });
 
     document.getElementById("resetProgressBtn").addEventListener("click", () => {
-      state = { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [], textbookDone: {}, puzzlesSolved: {} };
+      state = { checkedTasks: {}, ownedHardware: {}, guideSteps: {}, practiceLogs: {}, dailyActivity: {}, vocabProgress: {}, customTerms: [], textbookDone: {}, puzzlesSolved: {}, quizStats: { answered: 0, correct: 0 } };
       saveState();
       renderAll();
     });
