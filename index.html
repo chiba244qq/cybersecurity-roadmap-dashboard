@@ -659,18 +659,34 @@
       return Math.round((new Date(y2, m2 - 1, d2).getTime() - new Date(y1, m1 - 1, d1).getTime()) / 86400000);
     }
 
+    function calcGainXp(prevCount) {
+      return Math.max(1, Math.round(10 / (1 + 0.45 * (prevCount || 0))));
+    }
+
+    function calcCumulativeXpForCount(count) {
+      let sum = 0;
+      for (let i = 0; i < (count || 0); i++) sum += calcGainXp(i);
+      return sum;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
+          const vp = parsed.vocabProgress || {};
+          Object.keys(vp).forEach(k => {
+            if (vp[k] && typeof vp[k].xp !== "number") {
+              vp[k].xp = calcCumulativeXpForCount(vp[k].count || 0);
+            }
+          });
           return {
             checkedTasks: parsed.checkedTasks || {},
             ownedHardware: parsed.ownedHardware || {},
             guideSteps: parsed.guideSteps || {},
             practiceLogs: parsed.practiceLogs || {},
             dailyActivity: parsed.dailyActivity || {},
-            vocabProgress: parsed.vocabProgress || {},
+            vocabProgress: vp,
             customTerms: parsed.customTerms || [],
             textbookDone: parsed.textbookDone || {},
             puzzlesSolved: parsed.puzzlesSolved || {},
@@ -1613,14 +1629,16 @@
     function recordVocabSuccess(cardId, fromQuiz) {
       const today = getTodayStr();
       const prog = state.vocabProgress || {};
-      const p = prog[cardId] || { level: 0, count: 0, wrongCount: 0 };
+      const p = prog[cardId] || { level: 0, count: 0, wrongCount: 0, xp: 0 };
+      const gained = calcGainXp(p.count || 0);
       const nextLvl = Math.min(p.level + 1, REVIEW_INTERVALS.length);
       const days = REVIEW_INTERVALS[nextLvl - 1];
       if (!state.vocabProgress) state.vocabProgress = {};
       state.vocabProgress[cardId] = {
         level: nextLvl,
-        count: p.count + 1,
+        count: (p.count || 0) + 1,
         wrongCount: p.wrongCount || 0,
+        xp: (typeof p.xp === "number" ? p.xp : calcCumulativeXpForCount(p.count || 0)) + gained,
         nextReview: addDaysStr(today, days)
       };
       if (fromQuiz) {
@@ -1632,17 +1650,19 @@
       saveState();
       renderKPIs();
       renderReviewPanel();
+      return gained;
     }
 
     function recordVocabWrong(cardId) {
       const today = getTodayStr();
       const prog = state.vocabProgress || {};
-      const p = prog[cardId] || { level: 0, count: 0, wrongCount: 0 };
+      const p = prog[cardId] || { level: 0, count: 0, wrongCount: 0, xp: 0 };
       if (!state.vocabProgress) state.vocabProgress = {};
       state.vocabProgress[cardId] = {
         level: Math.max(0, p.level - 1),
-        count: p.count,
+        count: p.count || 0,
         wrongCount: (p.wrongCount || 0) + 1,
+        xp: typeof p.xp === "number" ? p.xp : calcCumulativeXpForCount(p.count || 0),
         nextReview: today
       };
       if (!state.quizStats) state.quizStats = { answered: 0, correct: 0 };
@@ -1653,42 +1673,50 @@
     function getVocabRankInfo() {
       const allTerms = getAllTerms();
       const prog = state.vocabProgress || {};
-      const totalPts = allTerms.reduce((acc, t) => acc + ((prog[t.id] && prog[t.id].level) || 0), 0);
-      const maxPts = Math.max(1, allTerms.length * REVIEW_INTERVALS.length);
+      const totalXp = allTerms.reduce((acc, t) => {
+        const p = prog[t.id];
+        if (!p) return acc;
+        return acc + (typeof p.xp === "number" ? p.xp : calcCumulativeXpForCount(p.count || 0));
+      }, 0);
       const qs = state.quizStats || { answered: 0, correct: 0 };
       const accPct = qs.answered > 0 ? Math.round((qs.correct / qs.answered) * 100) : 0;
 
       const tiers = [
-        { min: 0, lv: 1, title: "見習い (Novice)", next: 10 },
-        { min: 10, lv: 2, title: "基礎習得 (Apprentice)", next: 25 },
-        { min: 25, lv: 3, title: "実務初級 (Practitioner)", next: 45 },
-        { min: 45, lv: 4, title: "アナリスト (Analyst)", next: 70 },
-        { min: 70, lv: 5, title: "スペシャリスト (Specialist)", next: 90 },
-        { min: 90, lv: 6, title: "マスター (Master)", next: maxPts }
+        { min: 0, lv: 1, title: "見習い (Novice)", next: 30 },
+        { min: 30, lv: 2, title: "基礎習得 (Apprentice)", next: 80 },
+        { min: 80, lv: 3, title: "実務初級 (Practitioner)", next: 160 },
+        { min: 160, lv: 4, title: "アナリスト (Analyst)", next: 260 },
+        { min: 260, lv: 5, title: "スペシャリスト (Specialist)", next: 400 },
+        { min: 400, lv: 6, title: "マスター (Master)", next: 600 }
       ];
       let current = tiers[0];
       for (const tier of tiers) {
-        if (totalPts >= tier.min) current = tier;
+        if (totalXp >= tier.min) current = tier;
       }
       const span = Math.max(1, current.next - current.min);
-      const barPct = current.lv === 6 ? 100 : Math.min(100, Math.round(((totalPts - current.min) / span) * 100));
-      return { totalPts, maxPts, qs, accPct, current, barPct };
+      const barPct = totalXp >= 600 ? 100 : Math.min(100, Math.round(((totalXp - current.min) / span) * 100));
+      return { totalXp, qs, accPct, current, barPct };
+    }
+
+    function getPrioritizedPool(allTerms, excludeId) {
+      const prog = state.vocabProgress || {};
+      const candidates = allTerms.filter(item => item.id !== excludeId);
+      const list = candidates.length > 0 ? candidates : allTerms;
+      return [...list].sort((a, b) => {
+        const pa = prog[a.id] || { count: 0 };
+        const pb = prog[b.id] || { count: 0 };
+        const xpA = calcGainXp(pa.count || 0);
+        const xpB = calcGainXp(pb.count || 0);
+        if (xpB !== xpA) return xpB - xpA; // Higher expected XP first
+        return (pa.count || 0) - (pb.count || 0);
+      });
     }
 
     function moveNextFlashcard(pool, currentId) {
       flashcardRevealed = false;
-      quizState = { cardId: null, choices: [], selectedIdx: null, answered: false };
-      const today = getTodayStr();
-      const nextDue = getAllTerms().filter(item => {
-        const np = (state.vocabProgress || {})[item.id];
-        return (!np || !np.nextReview || np.nextReview <= today) && item.id !== currentId;
-      });
-      if (nextDue.length > 0) {
-        currentFlashcardId = nextDue[0].id;
-      } else {
-        const idx = pool.findIndex(i => i.id === currentId);
-        currentFlashcardId = pool[(idx + 1) % pool.length].id;
-      }
+      quizState = { cardId: null, choices: [], selectedIdx: null, answered: false, lastGainXp: 0 };
+      const sorted = getPrioritizedPool(getAllTerms(), currentId);
+      currentFlashcardId = sorted.length > 0 ? sorted[0].id : null;
       renderFlashcards();
     }
 
@@ -1724,7 +1752,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-1.5">
               <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">🏅 Lv.${info.current.lv} ${info.current.title}</span>
-              <span class="font-mono text-[var(--muted-foreground)]">${info.totalPts} pt</span>
+              <span class="font-mono font-semibold text-[var(--primary)]">${info.totalXp} XP</span>
             </div>
             <span class="font-mono text-[var(--muted-foreground)]">4択正答率: <strong>${info.accPct}%</strong> (${info.qs.correct}/${info.qs.answered})</span>
           </div>
@@ -1734,10 +1762,11 @@
         `;
       }
 
-      const pool = dueList.length > 0 ? dueList : allTerms;
+      const pool = getPrioritizedPool(allTerms, null);
       let card = pool.find(i => i.id === currentFlashcardId) || pool[0];
       currentFlashcardId = card.id;
-      const p = prog[card.id] || { level: 0, count: 0 };
+      const p = prog[card.id] || { level: 0, count: 0, xp: 0 };
+      const expectedGain = calcGainXp(p.count || 0);
 
       if (flashcardMode === "quiz" && allTerms.length >= 4) {
         if (quizState.cardId !== card.id) {
@@ -1746,7 +1775,7 @@
             { text: card.desc, termName: card.term, isCorrect: true },
             ...distractors.map(d => ({ text: d.desc, termName: d.term, isCorrect: false }))
           ]);
-          quizState = { cardId: card.id, choices, selectedIdx: null, answered: false };
+          quizState = { cardId: card.id, choices, selectedIdx: null, answered: false, lastGainXp: 0 };
         }
 
         const labels = ["A", "B", "C", "D"];
@@ -1754,9 +1783,12 @@
         const isCorrectPicked = !!(picked && picked.isCorrect);
 
         box.innerHTML = `
-          <div class="flex items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--primary)] font-medium">${escapeHtml(card.tag || "用語")}</span>
-            <span class="font-mono text-[var(--muted-foreground)]">Lv.${p.level} · ×${p.count}回</span>
+            <div class="flex items-center gap-1.5 font-mono">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">正解で +${expectedGain} XP</span>
+              <span class="text-[var(--muted-foreground)]">×${p.count || 0}回 (計${p.xp || 0}XP)</span>
+            </div>
           </div>
           <div class="text-sm font-bold leading-snug">「${escapeHtml(card.term)}」の説明として正しいものは？</div>
           <div class="space-y-1.5">
@@ -1765,13 +1797,13 @@
               let statusBadge = "";
               if (quizState.answered) {
                 if (ch.isCorrect) {
-                  btnCls = "border-2 border-[var(--success)] bg-[var(--content)] ring-1 ring-[var(--success)]";
-                  statusBadge = `<span class="px-1.5 py-0.5 rounded bg-[var(--success)] text-[var(--primary-foreground)] font-bold shrink-0">✅ 正解</span>`;
+                  btnCls = "border-2 border-emerald-500 bg-emerald-500/15";
+                  statusBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold shrink-0">✅ 正解</span>`;
                 } else if (idx === quizState.selectedIdx) {
-                  btnCls = "border-2 border-red-500 bg-[var(--content)] ring-1 ring-red-500/50";
+                  btnCls = "border-2 border-red-500 bg-red-500/15";
                   statusBadge = `<span class="px-1.5 py-0.5 rounded bg-red-600 text-white font-bold shrink-0">❌ あなたの選択</span>`;
                 } else {
-                  btnCls = "border-[var(--card-border)] bg-[var(--content)] opacity-55";
+                  btnCls = "border-[var(--card-border)] bg-[var(--content)] opacity-50";
                 }
               }
               return `
@@ -1783,16 +1815,16 @@
                     </div>
                     ${statusBadge}
                   </div>
-                  ${quizState.answered && !ch.isCorrect && idx === quizState.selectedIdx ? `<div class="pl-5 text-xs text-red-500 font-medium">→ これは「${escapeHtml(ch.termName)}」の説明です</div>` : ""}
+                  ${quizState.answered && !ch.isCorrect && idx === quizState.selectedIdx ? `<div class="pl-5 text-xs text-red-500 font-semibold">→ これは「${escapeHtml(ch.termName)}」の説明です</div>` : ""}
                 </button>
               `;
             }).join("")}
           </div>
 
           ${quizState.answered ? `
-            <div class="rounded-lg border-2 ${isCorrectPicked ? "border-[var(--success)]" : "border-red-500"} bg-[var(--content)] p-3 space-y-1.5 text-xs">
-              <div class="font-bold ${isCorrectPicked ? "text-[var(--success)]" : "text-red-500"}">
-                ${isCorrectPicked ? "🎉 正解！（+1 記録しました）" : `❌ 不正解（正解は「${escapeHtml(card.term)}」）`}
+            <div class="rounded-lg border-2 ${isCorrectPicked ? "border-emerald-500 bg-emerald-500/10" : "border-red-500 bg-red-500/10"} p-3 space-y-1.5 text-xs">
+              <div class="text-sm font-bold ${isCorrectPicked ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}">
+                ${isCorrectPicked ? `🎉 正解！（+${quizState.lastGainXp} XP 獲得！）` : `❌ 不正解（正解は「${escapeHtml(card.term)}」）`}
               </div>
               <div class="leading-relaxed text-[var(--foreground)]">
                 <span class="font-semibold text-[var(--primary)]">💡 解説:</span> ${formatInlineCode(card.detail || card.desc)}
@@ -1817,7 +1849,7 @@
             quizState.selectedIdx = idx;
             quizState.answered = true;
             if (quizState.choices[idx].isCorrect) {
-              recordVocabSuccess(card.id, true);
+              quizState.lastGainXp = recordVocabSuccess(card.id, true);
             } else {
               recordVocabWrong(card.id);
             }
