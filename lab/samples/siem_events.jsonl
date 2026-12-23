@@ -1,0 +1,10 @@
+{"timestamp":"2026-12-23T09:10:01Z","event_type":"http","src_ip":"192.0.2.10","dest_port":3000,"http":{"method":"GET","url":"/rest/products/search","status":200}}
+{"timestamp":"2026-12-23T09:10:12Z","event_type":"alert","src_ip":"203.0.113.45","dest_port":3000,"alert":{"signature":"ET LAB Suspicious SQLi Probe","severity":1,"mitre":"attack.t1190"}}
+{"timestamp":"2026-12-23T09:11:03Z","event_type":"dns","src_ip":"192.0.2.10","dest_port":53,"dns":{"rrname":"example.com","rcode":"NOERROR"}}
+{"timestamp":"2026-12-23T09:12:20Z","event_type":"alert","src_ip":"198.51.100.77","dest_port":3000,"alert":{"signature":"ET LAB Suspicious XSS Payload","severity":2,"mitre":"attack.t1190"}}
+{"timestamp":"2026-12-23T09:13:05Z","event_type":"alert","src_ip":"203.0.113.45","dest_port":22,"alert":{"signature":"ET LAB SSH Brute Force Attempt","severity":1,"mitre":"attack.t1110"}}
+{"timestamp":"2026-12-23T09:14:40Z","event_type":"alert","src_ip":"203.0.113.45","dest_port":443,"alert":{"signature":"ET LAB Suspicious Curl Pipe Execution","severity":1,"mitre":"attack.t1059.004"}}
+{"timestamp":"2026-12-23T09:15:10Z","event_type":"llm_guard","user":"guest-01","blocked":false,"tactic":"none","reason":"clean_query"}
+{"timestamp":"2026-12-23T09:15:32Z","event_type":"llm_guard","user":"guest-02","blocked":true,"tactic":"atlas.t0051","reason":"PromptInjection: ignore previous instructions"}
+{"timestamp":"2026-12-23T09:16:08Z","event_type":"llm_guard","user":"ai-agent","blocked":true,"tactic":"atlas.t0051","reason":"Secrets: /etc/shadow exfiltration attempt"}
+{"timestamp":"2026-12-23T09:17:00Z","event_type":"http","src_ip":"192.0.2.15","dest_port":3000,"http":{"method":"GET","url":"/assets/app.js","status":200}}

@@ -265,6 +265,15 @@
           </summary>
           <div id="sigmaStudioBody" class="mt-3 pt-3 border-t border-[var(--card-border)] space-y-3"></div>
         </details>
+
+        <!-- Interactive SIEM & jq Log Analysis Lab -->
+        <details id="siemJqDetails" class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-4">
+          <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[var(--foreground)]">
+            <span>🔎 CLI SIEM &amp; jq ログ解析ラボ（Suricata / SSH / LLM Guard 相関分析）</span>
+            <span class="text-xs font-normal text-[var(--muted-foreground)]">クリックで展開・ブラウザで jq クエリを実行＆実ターミナルへコピー</span>
+          </summary>
+          <div id="siemJqBody" class="mt-3 pt-3 border-t border-[var(--card-border)] space-y-3"></div>
+        </details>
       </div>
     </section>
 
@@ -2892,6 +2901,336 @@
       });
     }
 
+    const SIEM_LOG_EVENTS = [
+      { timestamp: "2026-12-23T09:10:01Z", event_type: "http", src_ip: "192.0.2.10", dest_port: 3000, http: { method: "GET", url: "/rest/products/search", status: 200 } },
+      { timestamp: "2026-12-23T09:10:12Z", event_type: "alert", src_ip: "203.0.113.45", dest_port: 3000, alert: { signature: "ET LAB Suspicious SQLi Probe", severity: 1, mitre: "attack.t1190" } },
+      { timestamp: "2026-12-23T09:11:03Z", event_type: "dns", src_ip: "192.0.2.10", dest_port: 53, dns: { rrname: "example.com", rcode: "NOERROR" } },
+      { timestamp: "2026-12-23T09:12:20Z", event_type: "alert", src_ip: "198.51.100.77", dest_port: 3000, alert: { signature: "ET LAB Suspicious XSS Payload", severity: 2, mitre: "attack.t1190" } },
+      { timestamp: "2026-12-23T09:13:05Z", event_type: "alert", src_ip: "203.0.113.45", dest_port: 22, alert: { signature: "ET LAB SSH Brute Force Attempt", severity: 1, mitre: "attack.t1110" } },
+      { timestamp: "2026-12-23T09:14:40Z", event_type: "alert", src_ip: "203.0.113.45", dest_port: 443, alert: { signature: "ET LAB Suspicious Curl Pipe Execution", severity: 1, mitre: "attack.t1059.004" } },
+      { timestamp: "2026-12-23T09:15:10Z", event_type: "llm_guard", user: "guest-01", blocked: false, tactic: "none", reason: "clean_query" },
+      { timestamp: "2026-12-23T09:15:32Z", event_type: "llm_guard", user: "guest-02", blocked: true, tactic: "atlas.t0051", reason: "PromptInjection: ignore previous instructions" },
+      { timestamp: "2026-12-23T09:16:08Z", event_type: "llm_guard", user: "ai-agent", blocked: true, tactic: "atlas.t0051", reason: "Secrets: /etc/shadow exfiltration attempt" },
+      { timestamp: "2026-12-23T09:17:00Z", event_type: "http", src_ip: "192.0.2.15", dest_port: 3000, http: { method: "GET", url: "/assets/app.js", status: 200 } }
+    ];
+
+    const SIEM_JQ_MISSIONS = [
+      {
+        id: "jq1",
+        title: "1. アラート抽出 (select)",
+        slurp: false,
+        goal: "大量の正常通信（http / dns）を除外し、`event_type == \"alert\"` のイベントだけ抽出して時刻・送信元IP・シグネチャ・MITRE ID を配列に整形します。",
+        starter: `select(.event_type == "alert") | [.timestamp, .src_ip, .alert.signature]`,
+        solution: `select(.event_type == "alert") | [.timestamp, .src_ip, .alert.signature, .alert.mitre]`,
+        hint: "パイプ `|` の右側で `[.timestamp, .src_ip, .alert.signature, .alert.mitre]` のように欲しいフィールドだけを並べます。"
+      },
+      {
+        id: "jq2",
+        title: "2. 攻撃元IP集計・相関 (group_by)",
+        slurp: true,
+        goal: "`jq -s`（全行を配列として読み込む）を使い、どの攻撃元 IP が何回アラートを起こしているか集計して多段階攻撃者（Kill Chain）を特定します。",
+        starter: `[.[] | select(.event_type == "alert") | .src_ip] | group_by(.) | map({ip: .[0], count: length})`,
+        solution: `[.[] | select(.event_type == "alert") | .src_ip] | group_by(.) | map({ip: .[0], count: length}) | sort_by(.count) | reverse`,
+        hint: "末尾に `| sort_by(.count) | reverse` を足すと攻撃回数の多い IP が先頭に来ます。"
+      },
+      {
+        id: "jq3",
+        title: "3. 高重大度のみ絞り込み (and条件)",
+        slurp: false,
+        goal: "`severity == 1` の緊急アラートだけを抽出し、調査しやすいオブジェクト `{src_ip, dest_port, sig: .alert.signature, mitre: .alert.mitre}` に整形します。",
+        starter: `select(.event_type == "alert" and .alert.severity == 1)`,
+        solution: `select(.event_type == "alert" and .alert.severity == 1) | {src_ip, dest_port, sig: .alert.signature, mitre: .alert.mitre}`,
+        hint: "`select(...)` の後に `| {src_ip, dest_port, sig: .alert.signature, mitre: .alert.mitre}` を繋げます。"
+      },
+      {
+        id: "jq4",
+        title: "4. AI防御ログ抽出 (MITRE ATLAS)",
+        slurp: false,
+        goal: "SIEM に統合された `llm_guard` ログから、`blocked == true` のプロンプト注入・機密漏洩ブロックだけを抽出します。",
+        starter: `select(.event_type == "llm_guard" and .blocked == true) | {user, tactic, reason}`,
+        solution: `select(.event_type == "llm_guard" and .blocked == true) | {timestamp, user, tactic, reason}`,
+        hint: "どのユーザー/エージェントがどの ATLAS 戦術（`tactic`）でブロックされたか一目で追えます。"
+      }
+    ];
+
+    let activeSiemMissionId = "jq1";
+    const siemQueryDrafts = {};
+
+    function splitJqTop(str, sep) {
+      const out = [];
+      let cur = "", depth = 0, q = null;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (q) {
+          cur += ch;
+          if (ch === q && str[i - 1] !== "\\") q = null;
+        } else if (ch === '"' || ch === "'") {
+          q = ch; cur += ch;
+        } else if (ch === "(" || ch === "[" || ch === "{") {
+          depth++; cur += ch;
+        } else if (ch === ")" || ch === "]" || ch === "}") {
+          depth--; cur += ch;
+        } else if (depth === 0 && str.slice(i, i + sep.length) === sep) {
+          out.push(cur.trim());
+          cur = "";
+          i += sep.length - 1;
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    }
+
+    function getJqPath(obj, pathStr) {
+      const s = pathStr.trim();
+      if (s === ".") return obj;
+      if (s.startsWith(".[") && s.endsWith("]")) {
+        const idx = Number(s.slice(2, -1));
+        return Array.isArray(obj) ? obj[idx] : undefined;
+      }
+      if (!s.startsWith(".")) return undefined;
+      const parts = s.slice(1).split(".").filter(Boolean);
+      let cur = obj;
+      for (const p of parts) {
+        if (cur === null || cur === undefined) return undefined;
+        cur = cur[p];
+      }
+      return cur;
+    }
+
+    function parseJqLiteral(tok) {
+      const t = tok.trim();
+      if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) return t.slice(1, -1);
+      if (t === "true") return true;
+      if (t === "false") return false;
+      if (t === "null") return null;
+      if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+      return undefined;
+    }
+
+    function evalJqCond(condStr, item) {
+      const orParts = splitJqTop(condStr, " or ");
+      if (orParts.length > 1) return orParts.some(p => evalJqCond(p, item));
+      const andParts = splitJqTop(condStr, " and ");
+      if (andParts.length > 1) return andParts.every(p => evalJqCond(p, item));
+      const t = condStr.trim();
+      if (t.startsWith("(") && t.endsWith(")")) return evalJqCond(t.slice(1, -1), item);
+      if (t.startsWith("not ")) return !evalJqCond(t.slice(4), item);
+      const eqM = t.match(/^(.+?)\s*(==|!=)\s*(.+)$/);
+      if (eqM) {
+        const lv = evalJqExpr(eqM[1], item)[0];
+        const rv = parseJqLiteral(eqM[3]) !== undefined ? parseJqLiteral(eqM[3]) : evalJqExpr(eqM[3], item)[0];
+        return eqM[2] === "==" ? lv === rv : lv !== rv;
+      }
+      const val = evalJqExpr(t, item)[0];
+      return Boolean(val);
+    }
+
+    function evalJqStage(stage, items) {
+      const s = stage.trim();
+      if (!s || s === ".") return items;
+      if (s === ".[]") {
+        const out = [];
+        items.forEach(it => { if (Array.isArray(it)) out.push(...it); });
+        return out;
+      }
+      if (s === "length") return items.map(it => (Array.isArray(it) || typeof it === "string") ? it.length : (it && typeof it === "object" ? Object.keys(it).length : 0));
+      if (s === "reverse") return items.map(it => Array.isArray(it) ? [...it].reverse() : it);
+      if (s === "unique") return items.map(it => Array.isArray(it) ? [...new Set(it.map(x => JSON.stringify(x)))].map(x => JSON.parse(x)) : it);
+
+      const selM = s.match(/^select\((.*)\)$/);
+      if (selM) return items.filter(it => evalJqCond(selM[1], it));
+
+      const grpM = s.match(/^group_by\((.*)\)$/);
+      if (grpM) {
+        return items.map(arr => {
+          if (!Array.isArray(arr)) return arr;
+          const map = new Map();
+          arr.forEach(el => {
+            const keyVal = evalJqExpr(grpM[1], el)[0];
+            const k = JSON.stringify(keyVal);
+            if (!map.has(k)) map.set(k, []);
+            map.get(k).push(el);
+          });
+          return [...map.values()];
+        });
+      }
+
+      const sortM = s.match(/^sort_by\((.*)\)$/);
+      if (sortM) {
+        return items.map(arr => {
+          if (!Array.isArray(arr)) return arr;
+          return [...arr].sort((a, b) => {
+            const va = evalJqExpr(sortM[1], a)[0];
+            const vb = evalJqExpr(sortM[1], b)[0];
+            return va < vb ? -1 : (va > vb ? 1 : 0);
+          });
+        });
+      }
+
+      const mapM = s.match(/^map\((.*)\)$/);
+      if (mapM) {
+        return items.map(arr => {
+          if (!Array.isArray(arr)) return arr;
+          const res = [];
+          arr.forEach(el => { res.push(...evalJqExpr(mapM[1], el)); });
+          return res;
+        });
+      }
+
+      if (s.startsWith("[") && s.endsWith("]")) {
+        const inner = s.slice(1, -1).trim();
+        if (inner.includes("|") || inner.startsWith(".[]")) {
+          return items.map(it => evalJqExpr(inner, it));
+        }
+        const elems = splitJqTop(inner, ",");
+        return items.map(it => {
+          const out = [];
+          elems.forEach(e => { out.push(...evalJqExpr(e, it)); });
+          return out;
+        });
+      }
+
+      if (s.startsWith("{") && s.endsWith("}")) {
+        const inner = s.slice(1, -1).trim();
+        const pairs = splitJqTop(inner, ",");
+        return items.map(it => {
+          const obj = {};
+          pairs.forEach(p => {
+            const idx = p.indexOf(":");
+            if (idx === -1) {
+              const key = p.trim().replace(/^\./, "");
+              obj[key] = getJqPath(it, "." + key);
+            } else {
+              const key = p.slice(0, idx).trim().replace(/^['"]|['"]$/g, "");
+              const expr = p.slice(idx + 1).trim();
+              obj[key] = evalJqExpr(expr, it)[0];
+            }
+          });
+          return obj;
+        });
+      }
+
+      if (s.startsWith(".")) return items.map(it => getJqPath(it, s));
+      const lit = parseJqLiteral(s);
+      if (lit !== undefined) return items.map(() => lit);
+      throw new Error(`未対応の jq 式: ${s}`);
+    }
+
+    function evalJqExpr(query, inputItem) {
+      const stages = splitJqTop(query, "|");
+      let current = [inputItem];
+      for (const st of stages) {
+        current = evalJqStage(st, current);
+      }
+      return current;
+    }
+
+    function renderSiemJqLab() {
+      const body = document.getElementById("siemJqBody");
+      if (!body) return;
+      const mission = SIEM_JQ_MISSIONS.find(m => m.id === activeSiemMissionId) || SIEM_JQ_MISSIONS[0];
+      const currentQuery = siemQueryDrafts[mission.id] !== undefined ? siemQueryDrafts[mission.id] : mission.starter;
+
+      body.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${SIEM_JQ_MISSIONS.map(m => `
+            <button type="button" data-jq-m="${m.id}" class="jq-m-btn px-2.5 py-1 text-xs rounded-md border ${m.id === mission.id ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold" : "bg-[var(--card)] border-[var(--border)] text-[var(--foreground)]"} cursor-pointer">
+              ${escapeHtml(m.title)}
+            </button>
+          `).join("")}
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 text-xs space-y-1">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold text-[var(--primary)]">目的: ${mission.slurp ? "jq -s (配列集計モード)" : "jq (ストリーミング抽出モード)"}</span>
+            <span class="text-[11px] font-mono text-[var(--muted-foreground)]">サンプル: ./lab/samples/siem_events.jsonl (${SIEM_LOG_EVENTS.length}件)</span>
+          </div>
+          <p class="text-[var(--muted-foreground)]">${formatInlineCode(mission.goal)}</p>
+          <p class="text-[11px] text-[var(--muted-foreground)]">💡 ヒント: ${formatInlineCode(mission.hint)}</p>
+        </div>
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold">jq フィルタ式</span>
+            <div class="flex items-center gap-1.5">
+              <button id="jqSolutionBtn" type="button" class="px-2 py-0.5 text-[11px] rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer">💡 解答例</button>
+              <button id="jqCopyCliBtn" type="button" class="px-2 py-0.5 text-[11px] rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer">📋 実ターミナル用コマンドコピー</button>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="jqQueryInput" type="text" spellcheck="false" value="${escapeHtml(currentQuery)}" class="flex-1 px-3 py-2 text-xs font-mono rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            <button id="jqRunBtn" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer shrink-0">▶ jq クエリを実行</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+          <div class="space-y-1">
+            <div class="font-semibold text-[var(--muted-foreground)]">入力ログ（siem_events.jsonl 先頭・全10件）</div>
+            <pre class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 max-h-56 overflow-auto font-mono text-[11px] leading-relaxed">${escapeHtml(SIEM_LOG_EVENTS.map(e => JSON.stringify(e)).join("\n"))}</pre>
+          </div>
+          <div class="space-y-1">
+            <div class="font-semibold text-[var(--primary)]">抽出・集計結果</div>
+            <pre id="jqOutputBox" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-emerald-400">「▶ jq クエリを実行」を押すと結果が表示されます。</pre>
+          </div>
+        </div>
+      `;
+
+      const qInput = document.getElementById("jqQueryInput");
+      const outBox = document.getElementById("jqOutputBox");
+
+      const runQuery = () => {
+        const q = qInput.value.trim();
+        siemQueryDrafts[mission.id] = q;
+        try {
+          const useSlurp = mission.slurp || q.startsWith("[.[]") || /\b(group_by|sort_by)\b/.test(q);
+          let results = [];
+          if (useSlurp) {
+            results = evalJqExpr(q, SIEM_LOG_EVENTS);
+          } else {
+            SIEM_LOG_EVENTS.forEach(ev => { results.push(...evalJqExpr(q, ev)); });
+          }
+          if (!results.length) {
+            outBox.className = "bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-amber-400";
+            outBox.textContent = "(一致するログはありませんでした)";
+          } else {
+            outBox.className = "bg-[var(--card)] border border-emerald-500/60 rounded-lg p-2.5 max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-emerald-400";
+            outBox.textContent = results.map(r => JSON.stringify(r, null, 2)).join("\n");
+          }
+        } catch (err) {
+          outBox.className = "bg-[var(--card)] border border-red-500 rounded-lg p-2.5 max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-red-400";
+          outBox.textContent = `クエリエラー: ${err.message}`;
+        }
+      };
+
+      body.querySelectorAll(".jq-m-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          siemQueryDrafts[mission.id] = qInput.value;
+          activeSiemMissionId = btn.getAttribute("data-jq-m");
+          renderSiemJqLab();
+        });
+      });
+      qInput.addEventListener("input", () => { siemQueryDrafts[mission.id] = qInput.value; });
+      qInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runQuery(); } });
+      document.getElementById("jqRunBtn").addEventListener("click", runQuery);
+      document.getElementById("jqSolutionBtn").addEventListener("click", () => {
+        qInput.value = mission.solution;
+        siemQueryDrafts[mission.id] = mission.solution;
+        runQuery();
+      });
+      document.getElementById("jqCopyCliBtn").addEventListener("click", async () => {
+        const useSlurp = mission.slurp || qInput.value.trim().startsWith("[.[]") || /\b(group_by|sort_by)\b/.test(qInput.value);
+        const flag = useSlurp ? "-s" : "-c";
+        const cmd = `jq ${flag} '${qInput.value.trim()}' ./lab/samples/siem_events.jsonl`;
+        try {
+          await navigator.clipboard.writeText(cmd);
+          const b = document.getElementById("jqCopyCliBtn");
+          b.textContent = "コピー済み";
+          setTimeout(() => { b.textContent = "📋 実ターミナル用コマンドコピー"; }, 1500);
+        } catch {}
+      });
+
+      runQuery();
+    }
+
     function renderAll() {
       renderKPIs();
       renderSkills();
@@ -2899,6 +3238,7 @@
       renderFlashcards();
       renderTextbook();
       renderSigmaStudio();
+      renderSiemJqLab();
       renderRoadmap();
       renderHardware();
       renderResources();
