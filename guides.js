@@ -294,6 +294,23 @@ const LEARNING_GUIDES = {
       "「システムプロンプトで禁止するだけ」では、間接インジェクションや難読化（Base64/多言語）に対して完全な防御になりません。"
     ]
   },
+  "mitre_attack": {
+    title: "MITRE ATT&CK（従来サイバー攻撃の戦術・技術知識ベース）",
+    tag: "Theme 1–6 / 攻撃・検知標準マトリクス",
+    url: "https://attack.mitre.org/",
+    embeddable: true,
+    purpose: "攻撃者が侵入から目的達成（情報窃取・権限昇格等）までに使う戦術（Tactics）と具体的な手法（Techniques: T番号）を共通言語化し、Sigma や Suricata の検知ルールに紐づけます。",
+    steps: [
+      "「Matrices > Enterprise > Linux」を開き、本コースで扱う手法（T1059.004 Unix Shell、T1110 Brute Force、T1003.008 /etc/shadow 等）を確認します。",
+      "各テクニックページの「Detection」欄を読み、どのログソース（Process Creation / Authentication Logs）を見れば検知できるかを確認します。",
+      "Sigma ルールの `tags:` に `attack.execution` / `attack.t1059.004` の形式で記述する慣習を覚えます。"
+    ],
+    codeTitle: "本コースで頻出する MITRE ATT&CK ID と Sigma タグ例",
+    code: "・T1046 (Network Service Discovery)  -> Ch.1 ss / ポート調査\n・T1110 (Brute Force)                -> Ch.2 auth.log SSH失敗\n・T1190 (Exploit Public-Facing App)  -> Ch.3 SQLi / Web攻撃\n・T1548.001 (Setuid and Setgid)      -> Ch.4 SUID権限昇格\n・T1059.004 (Unix Shell)             -> Ch.8 Sigma: tags: [attack.execution, attack.t1059.004]",
+    pitfalls: [
+      "ATT&CK ID を暗記する必要はありません。「起きた事象（例: curl | bash）を T番号にマッピングし、同じ戦術の別手法もカバーできているか」を点検する地図として使います。"
+    ]
+  },
   "mitre_atlas": {
     title: "MITRE ATLAS (Adversarial Threat Landscape for AI)",
     tag: "Theme 7 / AI 脅威マトリクス",
@@ -417,6 +434,9 @@ const SECURITY_GLOSSARY = [
   { id: "g-promptinj", term: "Prompt Injection (直接/間接)", tag: "Phase 7 / AI Red", desc: "自然言語入力や外部文書（RAG/Web）を通じて LLM のシステム指示を上書きし、意図しない動作をさせる攻撃。", detail: "外部サイトや PDF 内に隠し指示を埋め込む「間接インジェクション」が特に厄介です。システムプロンプトの工夫だけでなく、権限分離での対策が必要です。" },
   { id: "g-agency", term: "Excessive Agency (過剰な権限)", tag: "Phase 7 / AI Red", desc: "AI エージェントに不要なシェル実行・DB更新権限を与えることで、誤動作やインジェクション時の被害が拡大する問題。", detail: "AI にツールを接続する際は「読み取り専用にする」「破壊的操作の前に人間が確認する」「最小権限のサンドボックス内で実行する」設計が不可欠です。" },
   { id: "g-atlas", term: "MITRE ATLAS", tag: "Phase 7 / AI Red", desc: "MITRE ATT&CK の AI システム版。AI モデルの抽出・回避・汚染・プロンプト注入の戦術を体系化したフレームワーク。", detail: "従来のサイバー攻撃知識（ATT&CK）と AI 固有の攻撃（Prompt Injection, Model Extraction 等）を同じ枠組みで脅威モデリングできます。" },
+  { id: "g-attack", term: "MITRE ATT&CK", tag: "Phase 1-6,8 / 脅威マトリクス", desc: "サイバー攻撃の戦術（Tactics）と具体的手法（Techniques: T1059 等）を体系化した世界標準のナレッジベース。", detail: "Sigma ルールの `tags:` に `attack.execution` や `attack.t1059.004` のように記載することで、どの攻撃手法を検知するルールかをチームで共有できます。" },
+  { id: "g-attack-atlas", term: "ATT&CK と ATLAS の対応関係", tag: "Phase 7-8 / 脅威モデリング", desc: "ATT&CK は OS/ネットワーク/Web への従来攻撃、ATLAS は LLM/ML モデルやエージェント特有の攻撃（AML.T0051 等）を扱う。", detail: "実システムでは「ATLAS（間接プロンプト注入）→ ATT&CK（T1059.004 シェル実行 / T1003.008 認証情報窃取）」のように両者が連鎖するため、両面での検知設計が必要です。" },
+  { id: "g-sigma-fp", term: "Sigma の filter と誤検知 (FP) 対策", tag: "Phase 8 / 検知エンジニアリング", desc: "`detection` 内で `selection` に加えて `filter` を定義し、`condition: selection and not filter` とすることで正常業務の誤検知を防ぐ手法。", detail: "条件を緩く書くとアラート疲れ（Alert Fatigue）を起こします。`curl -vI` のような正常通信を除外しつつ `| bash` だけを正確に拾う設計が実務の基本です。" },
   { id: "g-garak", term: "NVIDIA Garak", tag: "Phase 7 / AI Red", desc: "LLM に対してジェイルブレイクやエンコーディング難読化などの耐性を自動テストする脆弱性スキャナー。", detail: "Web の脆弱性スキャナーのように、ローカル Ollama 等に対して多数の攻撃プローブを自動実行し、PASS/FAIL 率で防御の弱点を定量評価できます。" },
   { id: "g-sigma", term: "Sigma ルール", tag: "Phase 8 / AI Blue", desc: "SIEM 製品に依存しない共通 YAML 形式で攻撃検知ロジックを記述する標準仕様。", detail: "`logsource`（対象ログ）、`detection`（検知条件）、`condition`（組み合わせ）を YAML で書けば、Elastic / Splunk / Wazuh 等に変換して使い回せます。" },
   { id: "g-sigmacli", term: "sigma-cli", tag: "Phase 8 / CLI SIEM", desc: "重い SIEM サーバーを立てずにローカルで Sigma YAML ルールの構文チェックやクエリ変換を行える CLI ツール。", detail: "AI に生成させた Sigma ルールをそのまま本番に入れず、まず `sigma check rule.yml` で構文検証し、人間が誤検知（False Positive）をレビューします。" },

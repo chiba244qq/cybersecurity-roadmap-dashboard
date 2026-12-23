@@ -3,6 +3,7 @@ const ORIGINAL_TEXTBOOK = [
   {
     chapter: 1,
     title: "通信の可視化：ターゲットの表と裏を覗く",
+    mitreTag: "ATT&CK: T1046 (Network Service Discovery) / T1040 (Network Sniffing)",
     why: "すべての攻撃も防御も「ネットワークパケット」から始まります。アプリが裏で誰と何を話しているかを見えるようにすることが最初のステップです。",
     story: "私たちはローカル環境（Codespaces / Docker）上に模擬ターゲットとなる Web サービスを動かします。まずは攻撃を仕掛ける前に、正常な HTTP 通信と TLS 通信のヘッダ・ポート状態を Linux CLI で観察し、「平文で送られたリクエストがどう見えるか」を体感します。",
     commands: "# 1. Codespaces 内で待ち受けポートを確認\nss -tulpn\n\n# 2. ループバック通信を20パケットだけ採取して確認\nsudo tcpdump -ni lo -c 20 -w /tmp/ch1.pcap &\ncurl -vI https://example.com\n\n# 3. 採取したパケットの簡易確認\nsudo tcpdump -r /tmp/ch1.pcap -n | head -n 10",
@@ -23,6 +24,7 @@ const ORIGINAL_TEXTBOOK = [
   {
     chapter: 2,
     title: "サーバー内部の監査：Linux権限とログの読み方",
+    mitreTag: "ATT&CK: T1110 (Brute Force) / T1087 (Account Discovery)",
     why: "Ch.1 で通信を見たら、次は通信を受け止める OS 側の構造（誰が何を実行できるか・誰が侵入を試みたか）をテキスト処理で素早く把握する力が必要です。",
     story: "サンプルの認証ログ `lab/samples/auth.log` には、外部 IP（203.0.113.45 等）からの SSH ブルートフォース攻撃の痕跡が記録されています。Bash のパイプ処理で攻撃元 IP を特定し、同時にサーバー内の特殊権限（SUID）を監査します。",
     commands: "# 1. サンプル認証ログから失敗回数が多いIPトップ5を抽出\ngrep \"Failed password\" ./lab/samples/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -nr\n\n# 2. システム内の SUID バイナリを監査\nfind /usr/bin -perm -4000 -type f 2>/dev/null",
@@ -43,6 +45,7 @@ const ORIGINAL_TEXTBOOK = [
   {
     chapter: 3,
     title: "Web 攻撃の再現：HTTP の隙が引き起こす被害",
+    mitreTag: "ATT&CK: T1190 (Exploit Public-Facing Application)",
     why: "Ch.1 で見た HTTP リクエストや Cookie は、入力検証や認可チェックを誤るとそのまま攻撃経路になります。",
     story: "Codespaces（Docker-in-Docker）で OWASP Juice Shop を `127.0.0.1:3000` 限定で起動し、ログイン画面や検索パラメータに入力を与えて SQL インジェクションや XSS の挙動を再現します。「クライアント側の制限だけでは防げない理由」を自分の目で確認します。",
     commands: "# 1. ローカル限定で Juice Shop を起動 (Codespacesなら自動でポート転送されます)\ndocker run --rm -d --name juice -p 127.0.0.1:3000:3000 bkimminich/juice-shop\n\n# 2. 起動確認 (HTTP 200 が返るまで数秒待機)\ncurl -sI http://127.0.0.1:3000 | head -n 5\n\n# 演習終了後の停止:\n# docker stop juice",
@@ -63,6 +66,7 @@ const ORIGINAL_TEXTBOOK = [
   {
     chapter: 4,
     title: "侵入後の境界線：Linux 権限昇格とコンテナ分離",
+    mitreTag: "ATT&CK: T1548.001 (Setuid and Setgid) / T1611 (Escape to Host)",
     why: "Web アプリが突破されても、OS やコンテナが最小権限で分離されていれば被害を封じ込められます。逆に設定が甘いとホスト全体が危険に晒されます。",
     story: "Ch.2 で見つけた SUID や `sudo -l` の設定ミスが、どのように特権奪取に繋がるかを GTFOBins で確認します。さらに Docker の `--cap-drop=ALL` や `--read-only` を使い、侵入されても何も書き換えられないコンテナ境界を作ります。",
     commands: "# 1. 通常コンテナ（デフォルトroot）と最小権限コンテナの違いを比較\ndocker run --rm alpine:latest id\n\n# 2. ケーパビリティ全剥奪・読み取り専用・非rootでの安全な実行\ndocker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 alpine:latest id",
@@ -82,6 +86,7 @@ const ORIGINAL_TEXTBOOK = [
   {
     chapter: 5,
     title: "防御と CLI SIEM：攻撃の痕跡を jq と Suricata で暴く",
+    mitreTag: "ATT&CK: T1190 + T1110 検知 (Suricata / jq 相関分析)",
     why: "Ch.1〜4 で起きた通信・ログイン失敗・SQLi/XSS 試行は、必ずログやパケットに痕跡を残します。重い SIEM なしでも CLI だけで即座に検知できる力を身につけます。",
     story: "サンプルの Suricata 検知ログ `lab/samples/sample_eve.json` を擬似 SIEM データに見立て、`jq` でアラートを抽出・集計します。さらに Ch.1 の `.pcap` に `lab/samples/local.rules` を当ててオフライン IDS 検査を実行します。",
     commands: "# 1. jq で擬似SIEMログ (sample_eve.json) からアラートだけ抽出\njq -r 'select(.event_type==\"alert\") | [.timestamp, .src_ip, .alert.signature] | @tsv' ./lab/samples/sample_eve.json\n\n# 2. Suricata ルールの構文確認・オフライン検査 (Ch.1のpcapがある場合)\nmkdir -p /tmp/suri_logs\nsuricata -T -S ./lab/samples/local.rules || true",
@@ -102,6 +107,7 @@ const ORIGINAL_TEXTBOOK = [
   {
     chapter: 6,
     title: "未然防止の自動化：Trivy による脆弱性と設定ミス検査",
+    mitreTag: "ATT&CK: T1552.001 (Credentials In Files) / Shift-Left 防御",
     why: "運用中の監視（Ch.5）だけでは人的コストが増大します。コードやコンテナをビルドする段階で自動検査（Shift Left）する設計が不可欠です。",
     story: "自分のワークスペースと Docker イメージに対して Aqua Trivy を実行し、既知の CVE や Dockerfile の設定ミス、誤って混入したシークレットを自動検出します。これで従来の Web/Linux インフラの攻防が一通り繋がります。",
     commands: "# 1. 軽量イメージの脆弱性をスキャン\ntrivy image --severity HIGH,CRITICAL alpine:latest\n\n# 2. カレントリポジトリ内の設定ミスとシークレット混入を検査\ntrivy fs --scanners misconfig,secret .",
@@ -121,6 +127,7 @@ const ORIGINAL_TEXTBOOK = [
   {
     chapter: 7,
     title: "AI Red Team：自然言語が攻撃経路になる世界",
+    mitreTag: "MITRE ATLAS: AML.T0051 (LLM Prompt Injection) / AML.T0054 (Jailbreak)",
     why: "従来の SQLi（Ch.3）は「SQL 構文」への注入でしたが、LLM アプリでは「自然言語」そのものが指示とデータの境界を壊します。",
     story: "私たちが守ってきたシステムに LLM エージェント（Ch.1〜6 のツールを操作できる AI）を追加した場面を想像してください。プロンプトインジェクションでエージェントの権限（Excessive Agency）を悪用する手口を、OWASP LLM Top 10 と Garak で検証します。",
     commands: "# 1. Garak の導入確認（ローカル Ollama がある場合のテスト例）\n# pip install -U garak\n# garak --model_type ollama --model_name llama3.2 --probes encoding\n\n# まずはブラウザで Lakera Gandalf (Theme 7ガイド) に挑戦して多層防御の突破を体感しましょう",
@@ -139,21 +146,22 @@ const ORIGINAL_TEXTBOOK = [
   },
   {
     chapter: 8,
-    title: "AI Blue Team：Sigma 検知と Guardrails 多層防御",
-    why: "AI を攻め（Ch.7）に使うだけでなく、守りの自動化（Sigma ルール生成）と、AI システム自体の防御（入力スキャン＋最小権限）を両立させてコースを完結させます。",
-    story: "サンプルの Linux 検知ルール `lab/samples/sigma_curl_bash.yml` を `sigma-cli` で検証し、AI が生成した検知ルールの妥当性を人間がレビューする流れを実践します。さらに Ch.4 で学んだ最小権限コンテナの思想を AI エージェントにも適用します。",
-    commands: "# 1. sigma-cli でサンプル検知ルール (sigma_curl_bash.yml) の構文を検証\nsigma check ./lab/samples/sigma_curl_bash.yml\n\n# 2. もし変換ターゲットプラグインがあればクエリ変換も可能\nsigma list targets | head -n 15",
-    macCommands: "# 1. Mac の Python 仮想環境で sigma-cli を実行\nsource ~/sec_venv/bin/activate 2>/dev/null || (python3 -m venv ~/sec_venv && source ~/sec_venv/bin/activate)\npip install -U sigma-cli\n\n# 2. サンプル検知ルールの構文検証\ncd /Users/echo/cybersecurity-roadmap-dashboard\nsigma check ./lab/samples/sigma_curl_bash.yml",
+    title: "AI Blue Team：Sigma 検知ルール作成と ATT&CK / ATLAS 連携",
+    mitreTag: "ATT&CK T1059.004 / T1003.008 ＋ ATLAS AML.T0051 (Sigma 検知)",
+    why: "AI を攻め（Ch.7）に使うだけでなく、従来脅威（ATT&CK）と AI 脅威（ATLAS）の両方を共通 YAML 仕様「Sigma」で検知ルール化し、`sigma-cli` とログ照合で誤検知ゼロを検証してコースを完結させます。",
+    story: "サンプルルール `lab/samples/sigma_curl_bash.yml` を `sigma check` で構文検証したあと、自分で Sigma ルール（YAML）を書き、`python3 ./lab/sigma_eval.py` または下のブラウザ内「Sigma ルール作成スタジオ」で攻撃検知率 100%・誤検知 0 件を目指します。",
+    commands: "# 1. sigma-cli で既存サンプルの構文を検証\nsigma check ./lab/samples/sigma_curl_bash.yml\n\n# 2. 自分の Sigma ルールを作成して ATT&CK (m1) / ATLAS (m3) ログに照合\ncat <<'EOF' > /tmp/my_rule.yml\ntitle: Detect Curl Pipe to Shell\nlogsource:\n  product: linux\n  category: process_creation\ntags:\n  - attack.execution\n  - attack.t1059.004\ndetection:\n  selection:\n    Image|endswith: '/curl'\n    CommandLine|contains:\n      - '| bash'\n      - '| sh'\n  condition: selection\nlevel: high\nEOF\nsigma check /tmp/my_rule.yml && python3 ./lab/sigma_eval.py --mission m1 /tmp/my_rule.yml",
+    macCommands: "# 1. Mac の Python 仮想環境で sigma-cli / PyYAML を準備\nsource ~/sec_venv/bin/activate 2>/dev/null || (python3 -m venv ~/sec_venv && source ~/sec_venv/bin/activate)\npip install -U sigma-cli pyyaml\n\n# 2. サンプル構文チェック & 自分のルールでログ照合テスト\ncd /Users/echo/cybersecurity-roadmap-dashboard\nsigma check ./lab/samples/sigma_curl_bash.yml\npython3 ./lab/sigma_eval.py --mission m1 ./lab/samples/sigma_curl_bash.yml",
     readingGuide: [
-      { cmd: "sigma check ./lab/samples/sigma_curl_bash.yml", why: "AI に検知ルールを生成させると存在しないフィールドや構文ミスが混ざりやすいため、SIEM 投入前に CLI で機械検証するためです。", read: "エラーが 0 件なら構文有効です。あわせて `detection.selection` の条件が広すぎて業務の正常通信まで誤検知（False Positive）しないか人間がレビューします。" }
+      { cmd: "sigma check <rule.yml> && python3 ./lab/sigma_eval.py --mission m1 <rule.yml>", why: "Sigma ルールは構文が正しい（sigma check 通過）だけでは不十分で、実ログに対して「攻撃を見逃さず、正常コマンドを誤検知しないか」を必ず検証する必要があるためです。", read: "`PASS (攻撃を検知)` / `PASS (正常を除外)` が全件揃い、`[MISSION CLEAR]` が出れば合格です。`tags:` に ATT&CK (`attack.t1059.004`) や ATLAS (`atlas.t0051`) を付けることで、どの脅威を塞いでいるかも追跡できます。" }
     ],
-    next: "全 8 章の一貫ストーリーは完了です！日々の反復キューとフラッシュカードを使って、定着するまで何度も手を動かしてみてください。",
+    next: "全 8 章の一貫ストーリーは完了です！下の「Sigma ルール作成スタジオ」や 4 択クイズを使って、ATT&CK / ATLAS / Sigma の感覚を定着させてください。",
     guideId: "sigmahq",
     puzzle: {
-      question: "`./lab/samples/sigma_curl_bash.yml` を確認し、定義されているルールの `id`（UUID）の先頭 8 文字を答えてください。",
-      hint: "`head -n 5 ./lab/samples/sigma_curl_bash.yml` で `id:` の最初のハイフン前までを確認しましょう。",
-      placeholder: "8文字の英数字",
-      answers: ["7a1b2c3d"]
+      question: "上の手順（または下の「Sigma ルール作成スタジオ」）で Mission 1〜3 のいずれかをクリアして表示される解答コード（例: `SIGMA-ATTACK-T1059`）、または `sigma_curl_bash.yml` の `id` 先頭 8 文字を答えてください。",
+      hint: "`python3 ./lab/sigma_eval.py --mission m1 /tmp/my_rule.yml` を実行すると `[MISSION CLEAR]` と一緒に解答コードが表示されます。",
+      placeholder: "SIGMA-ATTACK-T1059 など",
+      answers: ["7a1b2c3d", "sigma-attack-t1059", "sigma-attack-t1003", "sigma-atlas-t0051"]
     }
   }
 ];
