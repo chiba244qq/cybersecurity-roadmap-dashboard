@@ -7,8 +7,8 @@ services:
     tty: true
     stdin_open: true
     volumes:
-      - ../lab:/lab
-    working_dir: /lab
+      - ..:/workspace
+    working_dir: /workspace
     ports:
       - "127.0.0.1:7681:7681"
       - "127.0.0.1:7682:7682"
